@@ -256,9 +256,12 @@ impl State {
     fn reclassify(&mut self, delay_ms: u64) {
         self.session.engine_mut().focus(Field::Pending);
         self.classify_seq += 1;
+        let window = util::foreground();
+        self.session
+            .set_paced(send::needs_pacing(&util::class_of(window)));
         let _ = self.links.worker.send(WorkerJob::Classify {
             seq: self.classify_seq,
-            window: util::foreground(),
+            window,
             delay_ms,
         });
     }

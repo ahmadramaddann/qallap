@@ -2,6 +2,23 @@
 
 All notable changes to Qallab are listed here.
 
+## [0.7.0] - pre-release
+
+- **Windows:** converting a selection now reads capitals and Shift characters as
+  Shift, so `[]Wh` gives جدًا and not جدصا. Text wholly in capitals is still
+  read as typed with Caps Lock on.
+- **Windows:** in Notepad, text is now typed one character at a time, as the
+  Notepad of Windows 11 loses or repeats characters sent together. A long text
+  takes visibly longer there.
+- **Windows:** the Keys tab also changes the pause key and the three paste keys,
+  and restores the original keys.
+- **Windows:** "How to use" is the first tab, and the one a new window opens at.
+  The window opens in the middle of the screen. Its pictures move three times
+  more slowly.
+- **Windows:** "About" carries the slogan in both languages, and a button that
+  copies a message for sharing Qallap, with the direct download link.
+- **Windows:** the suggestions button has a row of its own on the Shortcuts tab.
+
 ## [0.6.0] - pre-release
 
 - **Windows:** "Suggestions…" on the Shortcuts tab adds ready shortcuts:

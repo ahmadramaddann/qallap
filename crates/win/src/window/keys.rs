@@ -24,6 +24,94 @@ impl Which {
     }
 }
 
+/// The keys that are not gestures: each is one combination.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Other {
+    Pause,
+    Cycle,
+    Add,
+    AddLine,
+}
+
+pub const OTHERS: [Other; 4] = [Other::Pause, Other::Cycle, Other::Add, Other::AddLine];
+
+impl Other {
+    fn setting(self) -> &'static str {
+        match self {
+            Self::Pause => "pause-hotkey",
+            Self::Cycle => "paste-cycle",
+            Self::Add => "paste-add",
+            Self::AddLine => "paste-add-line",
+        }
+    }
+
+    pub fn title(self) -> Text {
+        match self {
+            Self::Pause => Text::KeysPause,
+            Self::Cycle => Text::KeysCycle,
+            Self::Add => Text::KeysAdd,
+            Self::AddLine => Text::KeysAddLine,
+        }
+    }
+
+    pub fn current(self, options: &Options) -> Hotkey {
+        match self {
+            Self::Pause => options.pause,
+            Self::Cycle => options.paste.cycle,
+            Self::Add => options.paste.add,
+            Self::AddLine => options.paste.add_line,
+        }
+    }
+}
+
+/// Whether two functions would answer to the same keys.
+fn clash(options: &Options) -> bool {
+    let used = OTHERS.map(|other| other.current(options));
+    let twice = (1..used.len()).any(|at| used[..at].contains(&used[at]));
+    // A single key chosen for a gesture is also used with Ctrl, for the
+    // selection.
+    let gesture = [Some(options.trigger), options.selection]
+        .into_iter()
+        .any(|trigger| {
+            matches!(trigger, Some(Trigger::Key(scan))
+                if used.iter().any(|key| key.scan == scan && !key.alt && !key.shift))
+        });
+    twice || gesture || options.clashes()
+}
+
+/// The settings text with `own`, what the box holds, as the keys of `other`, or
+/// why it is refused.
+pub fn choose_other(text: &str, other: Other, own: Option<Trigger>) -> Result<String, Text> {
+    let value = match own {
+        Some(trigger @ (Trigger::Combo(_) | Trigger::Key(_))) => trigger_name(trigger),
+        _ => return Err(Text::KeysTyping),
+    };
+    // The only rule beyond a combination is the paste keys'.
+    if !parse_settings(&format!("{} = {value}", other.setting()))
+        .1
+        .is_empty()
+    {
+        return Err(Text::KeysPaste);
+    }
+    let new = set_setting(text, other.setting(), &value);
+    if clash(&parse_settings(&new).0.options) {
+        return Err(Text::KeysClash);
+    }
+    Ok(new)
+}
+
+/// The settings text with every key as it was to begin with.
+pub fn defaults(text: &str) -> String {
+    let usual = Options::default();
+    let mut new = set_setting(text, "trigger", &trigger_name(usual.trigger));
+    new = set_setting(&new, "selection-trigger", "auto");
+    for other in OTHERS {
+        let keys = trigger_name(Trigger::Combo(other.current(&usual)));
+        new = set_setting(&new, other.setting(), &keys);
+    }
+    new
+}
+
 /// One line of a list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Choice {
@@ -146,7 +234,7 @@ pub fn choose(
     }
     let value = trigger.map_or_else(|| "auto".to_owned(), trigger_name);
     let new = set_setting(text, which.setting(), &value);
-    if parse_settings(&new).0.options.clashes() {
+    if clash(&parse_settings(&new).0.options) {
         return Err(Text::KeysClash);
     }
     Ok(new)
@@ -236,6 +324,37 @@ mod tests {
             choose("", Which::Word, Choice::Own, None),
             Err(Text::KeysTyping)
         );
+    }
+
+    #[test]
+    fn the_other_keys_can_be_changed_and_restored() {
+        let new = choose_other("# mine\n", Other::Pause, typed(6, V + 1)).unwrap();
+        assert_eq!(new, "# mine\npause-hotkey = ctrl+alt+b\n");
+        let paste = choose_other(&new, Other::Cycle, typed(6, V + 2)).unwrap();
+        assert_eq!(options(&paste).paste.cycle.scan, V + 2);
+        let back = options(&defaults(&paste));
+        assert_eq!(back, Options::default());
+        for other in OTHERS {
+            let keys = Some(Trigger::Combo(other.current(&Options::default())));
+            assert!(choose_other("", other, keys).is_ok(), "{other:?}");
+        }
+    }
+
+    #[test]
+    fn the_other_keys_do_not_share() {
+        assert_eq!(
+            choose_other("", Other::Pause, typed(6, V)),
+            Err(Text::KeysClash)
+        );
+        assert_eq!(
+            choose_other("", Other::Add, typed(2, V)),
+            Err(Text::KeysPaste)
+        );
+        assert_eq!(
+            choose_other("trigger = f8", Other::Pause, typed(0, 0x42)),
+            Err(Text::KeysClash)
+        );
+        assert_eq!(choose_other("", Other::Pause, None), Err(Text::KeysTyping));
     }
 
     #[test]

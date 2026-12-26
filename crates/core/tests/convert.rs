@@ -2,7 +2,8 @@ mod common;
 
 use common::{arabic101, shifted, stroke, us};
 use qallap_core::convert::{Direction, convert_strokes, convert_text, direction};
-use qallap_core::table::KeyOut;
+use qallap_core::keys::Stroke;
+use qallap_core::table::{KeyOut, KeyTable};
 
 #[test]
 fn words_convert_both_ways() {
@@ -79,4 +80,52 @@ fn dead_or_missing_keys_do_not_convert() {
         convert_strokes(&[stroke(0x1E), stroke(0x39)], &table),
         Some("a ".into())
     );
+}
+
+/// Windows also gives each key with Caps Lock on: capitals on the US layout,
+/// the same letter as without it on the Arabic one.
+fn with_caps_lock(table: KeyTable) -> KeyTable {
+    let mut all = table.clone();
+    for scan in 0x01..=0x56 {
+        for shift in [false, true] {
+            let key = Stroke {
+                scan,
+                shift,
+                ..Stroke::default()
+            };
+            if let KeyOut::Text(text) = table.get(key) {
+                let letter = text.len() == 1 && text.starts_with(|c: char| c.is_ascii_alphabetic());
+                let locked = if letter {
+                    let other = Stroke {
+                        shift: !shift,
+                        ..key
+                    };
+                    match table.get(other) {
+                        KeyOut::Text(other) => other,
+                        _ => text,
+                    }
+                } else {
+                    text
+                };
+                all.set(Stroke { caps: true, ..key }, locked);
+            }
+        }
+    }
+    all
+}
+
+#[test]
+fn a_capital_is_shift_not_caps_lock() {
+    let (us, arabic) = (with_caps_lock(us()), with_caps_lock(arabic101()));
+    for (typed, meant) in [("[]Wh", "جدًا"), ("p]eE", "حدثُ"), ("Hk", "أن"), ("G", "لأ")]
+    {
+        assert_eq!(convert_text(typed, &us, &arabic), meant, "{typed}");
+        assert_eq!(convert_text(meant, &arabic, &us), typed, "{meant}");
+    }
+}
+
+#[test]
+fn a_text_all_in_capitals_was_typed_with_caps_lock() {
+    let (us, arabic) = (with_caps_lock(us()), with_caps_lock(arabic101()));
+    assert_eq!(convert_text("HGSGHL UGD;L", &us, &arabic), "السلام عليكم");
 }

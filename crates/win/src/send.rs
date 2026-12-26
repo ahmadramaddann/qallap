@@ -14,7 +14,16 @@ pub const VK_LSHIFT: u16 = 0xA0;
 pub const VK_MASK: u16 = 0xE8;
 
 /// The most characters sent before it looks again whether to go on.
-const PIECE: usize = 100;
+pub const PIECE: usize = 100;
+
+/// How long a paced program is left to take in each character.
+pub const PACE_MS: u64 = 10;
+
+/// Whether the window of this class loses or repeats characters sent to it
+/// together, as the Notepad of Windows 11 does, and so is sent one at a time.
+pub fn needs_pacing(class: &str) -> bool {
+    class == "Notepad"
+}
 
 /// One event to send.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,9 +93,9 @@ pub fn plan_mask() -> [Out; 2] {
 }
 
 /// Backspaces over the old text, then types the new, after letting go of
-/// `lift`, in pieces: the typist can stop between two of them. Nothing lifted
-/// is pressed again here.
-pub fn plan_paste(lift: &[KeyInput], replacement: &Replacement) -> Vec<Vec<Out>> {
+/// `lift`, in pieces of at most `piece` characters: the typist can stop between
+/// two of them. Nothing lifted is pressed again here.
+pub fn plan_paste(lift: &[KeyInput], replacement: &Replacement, piece: usize) -> Vec<Vec<Out>> {
     let mut pieces = Vec::new();
     if !lift.is_empty() {
         pieces.push(plan_lift(lift));
@@ -95,7 +104,7 @@ pub fn plan_paste(lift: &[KeyInput], replacement: &Replacement) -> Vec<Vec<Out>>
     let steps: Vec<Option<char>> = std::iter::repeat_n(None, replacement.erase)
         .chain(replacement.text.chars().map(Some))
         .collect();
-    pieces.extend(steps.chunks(PIECE).map(|chunk| {
+    pieces.extend(steps.chunks(piece).map(|chunk| {
         let mut out = Vec::new();
         for step in chunk {
             match step {
@@ -287,7 +296,7 @@ mod tests {
 
     #[test]
     fn a_paste_lets_go_first_and_presses_nothing_back() {
-        let pieces = plan_paste(&lifted(), &replacement(1, "a"));
+        let pieces = plan_paste(&lifted(), &replacement(1, "a"), PIECE);
         let mask = plan_mask();
         assert_eq!(&pieces[0][..2], mask);
         assert_eq!(pieces[0][2..], plan_replay(&lifted()));
@@ -297,7 +306,7 @@ mod tests {
 
     #[test]
     fn a_paste_with_nothing_held_has_no_first_piece() {
-        let pieces = plan_paste(&[], &replacement(0, "a"));
+        let pieces = plan_paste(&[], &replacement(0, "a"), PIECE);
         assert_eq!(pieces, [plan_replace(&replacement(0, "a"))]);
     }
 
@@ -306,7 +315,7 @@ mod tests {
     fn a_long_paste_is_sent_in_pieces_of_100_characters() {
         let text = format!("{}\n\u{1F642}", "x".repeat(228));
         let whole = replacement(150, &text);
-        let pieces = plan_paste(&[], &whole);
+        let pieces = plan_paste(&[], &whole, PIECE);
         assert_eq!(pieces.len(), 4, "150 erased and 230 typed");
         assert_eq!(pieces.concat(), plan_replace(&whole));
         for piece in &pieces {
@@ -322,6 +331,16 @@ mod tests {
             200,
             "50 Backspaces and 50 characters, down and up"
         );
+    }
+
+    #[test]
+    fn a_paced_program_gets_one_character_at_a_time() {
+        let whole = replacement(2, "a\n\u{1F642}");
+        let pieces = plan_paste(&[], &whole, 1);
+        assert_eq!(pieces.len(), 5, "two erased and three typed");
+        assert_eq!(pieces.concat(), plan_replace(&whole));
+        assert!(needs_pacing("Notepad"));
+        assert!(!needs_pacing("Chrome_WidgetWin_1"));
     }
 
     /// A bare Enter would send a half-written chat message.

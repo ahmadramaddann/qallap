@@ -38,7 +38,9 @@ pub const ITEMS: [Item; 8] = [
     Item::Exit,
 ];
 
-const NAME: &str = "قلّاب Qallap — يقلب الخطأ صح!";
+const NAME: &str = "قلّاب Qallap";
+const SLOGAN_ARABIC: &str = "قَلْبةٌ تُصحِّح، ووقتٌ يُربح!";
+const SLOGAN_ENGLISH: &str = "Wrong keys, right words. Long texts, short work.";
 
 /// Shown when 0.1.0 is still running, before any setting is read.
 pub const CLOSE_THE_OLD_ONE: &str = "أغلق البرنامج القديم Qallab من أيقونته، ثم شغّل قلّاب من جديد.\n\n\
@@ -107,6 +109,14 @@ pub enum Text {
     OpenIssues,
     CopyMail,
     Copied,
+    Share,
+    Shared,
+    KeysPause,
+    KeysCycle,
+    KeysAdd,
+    KeysAddLine,
+    KeysDefaults,
+    KeysPaste,
     KeysOwn,
     KeysUse,
     KeysClash,
@@ -121,7 +131,7 @@ pub enum Text {
 }
 
 #[cfg(test)]
-const TEXTS: [Text; 36] = [
+const TEXTS: [Text; 44] = [
     Text::YouType,
     Text::YouGet,
     Text::Name,
@@ -147,6 +157,14 @@ const TEXTS: [Text; 36] = [
     Text::OpenIssues,
     Text::CopyMail,
     Text::Copied,
+    Text::Share,
+    Text::Shared,
+    Text::KeysPause,
+    Text::KeysCycle,
+    Text::KeysAdd,
+    Text::KeysAddLine,
+    Text::KeysDefaults,
+    Text::KeysPaste,
     Text::KeysOwn,
     Text::KeysUse,
     Text::KeysClash,
@@ -190,15 +208,35 @@ pub fn say(text: Text, lang: Lang) -> &'static str {
         Text::KeysWord => ("إصلاح الكلمة الأخيرة", "Fix the last word"),
         Text::KeysSelection => ("تحويل النص المحدد", "Convert selected text"),
         Text::KeysAuto => ("تلقائي", "Automatic"),
-        Text::Suggestions => ("اقتراحات…", "Suggestions…"),
-        Text::OpenIssues => ("افتح صفحة الملاحظات", "Open the feedback page"),
-        Text::CopyMail => ("انسخ البريد", "Copy the address"),
+        Text::Suggestions => ("★ اقتراحات جاهزة لاختصاراتك…", "★ Ready-made shortcuts…"),
+        Text::OpenIssues => (
+            "افتح صفحة الملاحظات في GitHub",
+            "Open the feedback page on GitHub",
+        ),
+        Text::CopyMail => ("انسخ البريد للتواصل", "Copy the contact address"),
+        Text::Share => (
+            "انسخ رسالة لمشاركة البرنامج",
+            "Copy a message to share Qallap",
+        ),
+        Text::Shared => (
+            "نُسخت، فالصقها في واتساب أو غيره",
+            "Copied: paste it into any chat",
+        ),
+        Text::KeysPause => ("الإيقاف والاستئناف", "Pause and resume"),
+        Text::KeysCycle => ("لصق ما نسخته", "Paste a copy"),
+        Text::KeysAdd => ("أضف الأقدم بعده", "Add an older one"),
+        Text::KeysAddLine => ("أضفه في سطر جديد", "Add on a new line"),
+        Text::KeysDefaults => ("أعد المفاتيح الأصلية", "Restore the original keys"),
+        Text::KeysPaste => (
+            "مفاتيح اللصق تحتاج Ctrl وAlt معًا.",
+            "Paste keys need both Ctrl and Alt.",
+        ),
         Text::Copied => ("نُسخ البريد", "Address copied"),
         Text::KeysOwn => ("تركيبة أختارها…", "My own combination…"),
         Text::KeysUse => ("استعملها", "Use it"),
         Text::KeysClash => (
-            "هذه التركيبة مستعملة للإيقاف أو اللصق.",
-            "That combination already pauses or pastes.",
+            "هذه التركيبة مستعملة لوظيفة أخرى.",
+            "That combination is already in use.",
         ),
         Text::KeysSame => (
             "هذه مفاتيح الحركة الأخرى.",
@@ -496,22 +534,79 @@ pub fn tooltip(
         text.push_str(&shown.join(", "));
         text.push_str(more);
     }
+    // Only when there is nothing to report: the notification area is small.
+    if text == NAME {
+        let slogan = if arabic {
+            SLOGAN_ARABIC
+        } else {
+            SLOGAN_ENGLISH
+        };
+        text = format!("{NAME}\n{slogan}");
+    }
     text
+}
+
+/// The message to send friends, ready to paste into any chat.
+pub fn share_message(lang: Lang) -> String {
+    let version = env!("CARGO_PKG_VERSION");
+    let repository = env!("CARGO_PKG_REPOSITORY");
+    let download = format!("{repository}/releases/download/v{version}/qallap-{version}");
+    let windows = format!("{download}-setup.exe");
+    let ubuntu = format!("{download}-gnome.zip");
+    let how = format!("{repository}#readme");
+    let lines: &[&str] = match lang {
+        Lang::Arabic => &[
+            "السلام عليكم 🌿",
+            "أنصحك تجرّب برنامج «قلّاب» 😄",
+            "يصحّح لك الكتابة باللغة الخطأ: كتبتَ بالعربية والمفاتيح على الإنجليزية؟ \
+             اضغط Shift مرتين، فتصير الكتابة صحيحة ✨",
+            "مجاني ورائع جدًا!",
+            "",
+            "حمّله على ويندوز:",
+            &windows,
+            "",
+            "أو على لينكس (أوبونتو 26.04):",
+            &ubuntu,
+            "وطريقة تثبيته هنا:",
+            &how,
+            "",
+            "وإن حذّرك ويندوز فلأنه نسخة تجريبية غير موقّعة بعد 🙂",
+        ],
+        Lang::English => &[
+            "Hi there 🌿",
+            "You should try Qallap 😄",
+            "It fixes typing in the wrong language: typed Arabic with the keyboard on \
+             English? Tap Shift twice and it comes out right ✨",
+            "It's free, and really good!",
+            "",
+            "Get it for Windows:",
+            &windows,
+            "",
+            "Or for Linux (Ubuntu 26.04):",
+            &ubuntu,
+            "How to install it:",
+            &how,
+            "",
+            "If Windows warns you, it's because this beta isn't signed yet 🙂",
+        ],
+    };
+    lines.join("\r\n")
 }
 
 /// Where to write to about the program.
 pub const MAIL: &str = "qallap.app@gmail.com";
 
 pub fn about(lang: Lang) -> String {
+    let slogans = format!("{SLOGAN_ARABIC}\u{200F}\n{SLOGAN_ENGLISH}\u{200E}");
     let version = env!("CARGO_PKG_VERSION");
     let repository = env!("CARGO_PKG_REPOSITORY");
     match lang {
         Lang::Arabic => format!(
-            "{NAME}\nالإصدار {version}\n\nبرنامج حر برخصة MIT، لا يتصل بأي شبكة.\n\
+            "{NAME}\n{slogans}\nالإصدار {version}\n\nبرنامج حر برخصة MIT، لا يتصل بأي شبكة.\n\
              يستفيد من منطق gswitch (© 2025 arumata).\n\nللتواصل: {MAIL}\n{repository}"
         ),
         Lang::English => format!(
-            "{NAME}\nVersion {version}\n\nFree software under the MIT licence. It uses no network.\n\
+            "{NAME}\n{slogans}\nVersion {version}\n\nFree software under the MIT licence. It uses no network.\n\
              Builds on logic from gswitch (© 2025 arumata).\n\nContact: {MAIL}\n{repository}"
         ),
     }
@@ -615,7 +710,11 @@ mod tests {
     fn the_tooltip_says_what_is_wrong_and_fits() {
         for lang in [Lang::Arabic, Lang::English] {
             let plain = tooltip(lang, true, false, &[], false);
-            assert_eq!(plain, "قلّاب Qallap — يقلب الخطأ صح!");
+            let slogan = match lang {
+                Lang::Arabic => SLOGAN_ARABIC,
+                Lang::English => SLOGAN_ENGLISH,
+            };
+            assert_eq!(plain, format!("قلّاب Qallap\n{slogan}"));
             let off = tooltip(
                 lang,
                 false,
@@ -623,7 +722,7 @@ mod tests {
                 &[3, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25],
                 false,
             );
-            assert!(off.len() > plain.len());
+            assert!(off.lines().count() > 1 && !off.contains(slogan));
             // The notification area keeps 127 UTF-16 units.
             assert!(off.encode_utf16().count() <= 127, "{off}");
             let unread = tooltip(lang, false, true, &[], true);
@@ -641,6 +740,18 @@ mod tests {
     }
 
     #[test]
+    fn the_share_message_carries_the_direct_downloads() {
+        let version = env!("CARGO_PKG_VERSION");
+        for lang in [Lang::Arabic, Lang::English] {
+            let message = share_message(lang);
+            for file in ["setup.exe", "gnome.zip"] {
+                let link = format!("/releases/download/v{version}/qallap-{version}-{file}\r\n");
+                assert!(message.contains(&link), "{message}");
+            }
+        }
+    }
+
+    #[test]
     fn about_names_the_licence_and_gswitch() {
         for lang in [Lang::Arabic, Lang::English] {
             let text = about(lang);
@@ -650,6 +761,8 @@ mod tests {
                 "arumata",
                 "github.com",
                 MAIL,
+                SLOGAN_ARABIC,
+                SLOGAN_ENGLISH,
                 env!("CARGO_PKG_VERSION"),
             ] {
                 assert!(text.contains(part), "{part}");
