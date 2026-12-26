@@ -24,14 +24,22 @@ pub fn convert_strokes(strokes: &[Stroke], to: &KeyTable) -> Option<String> {
 /// Converts character by character; anything `from` cannot type is left as it is.
 pub fn convert_text(text: &str, from: &KeyTable, to: &KeyTable) -> String {
     let mut out = String::with_capacity(text.len());
+    let locked = typed_with_caps_lock(text);
     let mut rest = text;
     while let Some(first) = rest.chars().next() {
-        let converted = from
-            .stroke_for(rest)
-            .and_then(|(stroke, len)| match to.get(stroke) {
-                KeyOut::Text(new) => Some((new, len)),
-                KeyOut::Dead | KeyOut::Nothing => None,
-            });
+        let convert = |typed: &str| {
+            from.stroke_for(typed)
+                .and_then(|(stroke, len)| match to.get(stroke) {
+                    KeyOut::Text(new) => Some((new, len)),
+                    KeyOut::Dead | KeyOut::Nothing => None,
+                })
+        };
+        // Caps Lock changes no key: read its capitals as the plain keys.
+        let converted = if locked && first.is_ascii_uppercase() {
+            convert(first.to_ascii_lowercase().encode_utf8(&mut [0; 4]))
+        } else {
+            convert(rest)
+        };
         match converted {
             Some((new, len)) => {
                 out.push_str(new);
@@ -44,6 +52,13 @@ pub fn convert_text(text: &str, from: &KeyTable, to: &KeyTable) -> String {
         }
     }
     out
+}
+
+/// Capitals with no small letter among them were typed with Caps Lock on, not
+/// with Shift held for each. A single capital is taken to be Shift.
+fn typed_with_caps_lock(text: &str) -> bool {
+    !text.chars().any(|c| c.is_ascii_lowercase())
+        && text.chars().filter(char::is_ascii_uppercase).count() > 1
 }
 
 /// Which way to convert, counting only characters that one of the two tables can type.

@@ -98,13 +98,27 @@ fn type_out(
             && util::now_ms() <= deadline_ms
             && util::foreground() == window
     };
-    let typed = send::plan_paste(lift, replacement).iter().all(|piece| {
-        let wanted = still_wanted();
-        if wanted {
-            send::send(piece, send::TAG_OWN);
-        }
-        wanted
-    });
+    let paced = send::needs_pacing(&util::class_of(window));
+    let size = if paced { 1 } else { send::PIECE };
+    let typed = send::plan_paste(lift, replacement, size)
+        .iter()
+        .all(|piece| {
+            if paced {
+                util::let_it_read();
+                sleep(Duration::from_millis(send::PACE_MS));
+            }
+            let wanted = still_wanted();
+            if wanted {
+                send::send(piece, send::TAG_OWN);
+            }
+            wanted
+        });
+    // The last character too, before the layout is switched or held keys
+    // follow it.
+    if paced {
+        util::let_it_read();
+        sleep(Duration::from_millis(send::PACE_MS));
+    }
     if !typed {
         hook.send(ToHook::Abandon { ticket });
         return;

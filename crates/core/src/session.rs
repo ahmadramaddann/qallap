@@ -67,6 +67,8 @@ pub struct Session {
     replaying: Option<u64>,
     /// A replacement, lookup or selection has not answered yet.
     working: bool,
+    /// The program in front must be typed into one character at a time.
+    paced: bool,
 }
 
 impl Session {
@@ -77,6 +79,9 @@ impl Session {
     /// The extra time a paste, or a long replacement, gets for each character
     /// erased or typed.
     const MS_PER_CHAR: u64 = 3;
+
+    /// The same for a program typed into one character at a time.
+    const PACED_MS_PER_CHAR: u64 = 40;
 
     /// A replacement of more characters than this gets that extra time.
     const SHORT_CHARS: usize = 100;
@@ -91,7 +96,14 @@ impl Session {
             query: None,
             replaying: None,
             working: false,
+            paced: false,
         }
+    }
+
+    /// Whether what is typed from now on goes one character at a time, and so
+    /// needs longer before the keyboard is given back.
+    pub fn set_paced(&mut self, paced: bool) {
+        self.paced = paced;
     }
 
     pub fn engine_mut(&mut self) -> &mut Engine {
@@ -297,13 +309,13 @@ impl Session {
             // Nothing is replaced, so nothing needs holding.
             Action::Paused(paused) => return self.job(now_ms, Work::Paused(paused)),
             Action::Replace(replacement) => {
-                if characters(&replacement) > Self::SHORT_CHARS {
-                    limit_ms = Some(Self::long_limit_ms(&replacement));
+                if self.paced || characters(&replacement) > Self::SHORT_CHARS {
+                    limit_ms = Some(self.long_limit_ms(&replacement));
                 }
                 Work::Replace(replacement)
             }
             Action::Paste(replacement) => {
-                limit_ms = Some(Self::long_limit_ms(&replacement));
+                limit_ms = Some(self.long_limit_ms(&replacement));
                 Work::Paste {
                     replacement,
                     lift: self.gate.lift(),
@@ -327,8 +339,13 @@ impl Session {
         self.job(now_ms, work)
     }
 
-    fn long_limit_ms(replacement: &Replacement) -> u64 {
-        Gate::LIMIT_MS + Self::MS_PER_CHAR * characters(replacement) as u64
+    fn long_limit_ms(&self, replacement: &Replacement) -> u64 {
+        let each = if self.paced {
+            Self::PACED_MS_PER_CHAR
+        } else {
+            Self::MS_PER_CHAR
+        };
+        Gate::LIMIT_MS + each * characters(replacement) as u64
     }
 
     /// Sends on the held keys, or opens the gate if there are none.

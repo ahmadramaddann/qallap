@@ -30,7 +30,10 @@ pub struct Frame {
     pub paused: bool,
 }
 
-/// How long one round of a feature's animation takes.
+/// How many times slower than the times below the pictures are played.
+pub const SLOWER: u64 = 3;
+
+/// How long one round of a feature's animation takes, before slowing.
 pub fn period_ms(feature: Feature) -> u32 {
     match feature {
         Feature::FixWord | Feature::Shortcuts | Feature::Pause => 4500,

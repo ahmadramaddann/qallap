@@ -60,7 +60,7 @@ Typed `lvpfh` when you meant مرحبا? Tap **Shift twice**. Qallap rewrites th
 
 "Double Shift" is two taps of the **same** Shift key within 400 ms with nothing in between.
 
-**Changing the keys (Windows):** the "Keys" tab of the window chooses the gesture for the last word and, on its own, for a selection: Shift or Ctrl twice, Ctrl + Shift, Alt + Shift, an F key, or a combination with Ctrl or Alt. Ctrl + Shift and Alt + Shift switch the typing language on many computers, and programs no longer see a combination you choose.
+**Changing the keys (Windows):** the "Keys" tab of the window chooses the gesture for the last word and, on its own, for a selection: Shift or Ctrl twice, Ctrl + Shift, Alt + Shift, an F key, or a combination with Ctrl or Alt. Ctrl + Shift and Alt + Shift switch the typing language on many computers, and programs no longer see a combination you choose. The same tab changes the pause key and the three paste keys, or restores the original ones.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/selection-en-night.gif"><img src="docs/media/selection-en.gif" alt="Illustration: a selection typed in the wrong layout becomes Arabic with Ctrl and Shift twice" width="640"></picture></p>
 

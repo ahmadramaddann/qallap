@@ -49,6 +49,8 @@ impl KeyTable {
     }
 
     /// Longest output matching the start of `text`; unshifted preferred.
+    /// Caps Lock is used only where nothing else types it: `W` is Shift+W,
+    /// which the other layout may read very differently from Caps Lock+W.
     /// Returns the stroke and the bytes consumed.
     pub fn stroke_for(&self, text: &str) -> Option<(Stroke, usize)> {
         self.keys
@@ -57,7 +59,7 @@ impl KeyTable {
                 Entry::Text(out) if text.starts_with(out.as_str()) => Some((stroke, out.len())),
                 _ => None,
             })
-            .min_by_key(|&(s, len)| (usize::MAX - len, s.shift, s.caps, s.altgr, s.scan))
+            .min_by_key(|&(s, len)| (usize::MAX - len, s.caps, s.shift, s.altgr, s.scan))
     }
 
     /// Whether any key of this layout can type `c`.

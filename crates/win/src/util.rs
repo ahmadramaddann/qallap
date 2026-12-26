@@ -1,6 +1,6 @@
 //! Small helpers over Windows calls.
 
-use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, WPARAM};
 use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::System::Threading::{
@@ -12,6 +12,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GUITHREADINFO, GetClassNameW, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId,
+    SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_NULL,
 };
 use windows::core::PWSTR;
 
@@ -55,6 +56,23 @@ pub fn focused_window() -> isize {
         info.hwndFocus.0 as isize
     } else {
         foreground()
+    }
+}
+
+/// Waits, for a tenth of a second at most, until the focused window answers,
+/// so that a busy program is not sent more than it has taken in.
+pub fn let_it_read() {
+    // SAFETY: the message carries nothing.
+    unsafe {
+        SendMessageTimeoutW(
+            handle(focused_window()),
+            WM_NULL,
+            WPARAM(0),
+            LPARAM(0),
+            SMTO_ABORTIFHUNG,
+            100,
+            None,
+        );
     }
 }
 

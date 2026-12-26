@@ -828,3 +828,18 @@ fn a_paste_key_with_nothing_to_type_asks_for_the_mask() {
     assert!(r.jobs.is_empty(), "once is enough");
     assert!(r.down(C), "nothing was held");
 }
+
+/// A paced program takes a fraction of a second per few characters.
+#[test]
+fn a_paced_replacement_has_time_for_each_character() {
+    let mut r = Rig::new();
+    r.session.set_paced(true);
+    r.type_keys("lvpfh");
+    r.double_shift();
+    let job = r.jobs.back().expect("a replacement");
+    // Five to erase, five to type, forty milliseconds each.
+    assert!(
+        job.deadline_ms >= r.time + Gate::LIMIT_MS + 400 - 20,
+        "{job:?}"
+    );
+}
