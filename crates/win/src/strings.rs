@@ -549,33 +549,45 @@ pub fn tooltip(
 /// The message to send friends, ready to paste into any chat.
 pub fn share_message(lang: Lang) -> String {
     let version = env!("CARGO_PKG_VERSION");
-    let link = format!(
-        "{}/releases/download/v{version}/qallap-{version}-setup.exe",
-        env!("CARGO_PKG_REPOSITORY")
-    );
-    let lines = match lang {
-        Lang::Arabic => [
+    let repository = env!("CARGO_PKG_REPOSITORY");
+    let download = format!("{repository}/releases/download/v{version}/qallap-{version}");
+    let windows = format!("{download}-setup.exe");
+    let ubuntu = format!("{download}-gnome.zip");
+    let how = format!("{repository}#readme");
+    let lines: &[&str] = match lang {
+        Lang::Arabic => &[
             "السلام عليكم 🌿",
-            "هذا برنامج «قلّاب»: كتبتَ ولوحة المفاتيح على اللغة الأخرى؟ اضغط Shift مرتين \
-             فتنقلب الكلمة وتتبدّل اللغة. وفيه اختصارات لعباراتك الطويلة، ولصق لما نسخته سابقًا.",
-            "مجاني ومفتوح المصدر، ولا يتصل بأي شبكة.",
-            SLOGAN_ARABIC,
+            "أنصحك تجرّب برنامج «قلّاب» 😄",
+            "يصحّح لك الكتابة باللغة الخطأ: كتبتَ بالعربية والمفاتيح على الإنجليزية؟ \
+             اضغط Shift مرتين، فتصير الكتابة صحيحة ✨",
+            "مجاني ورائع جدًا!",
             "",
-            "التحميل المباشر (ويندوز 10 و11):",
-            &link,
-            "وهو نسخة تجريبية غير موقّعة بعد، فقد يحذّرك ويندوز عند تشغيله.",
+            "حمّله على ويندوز:",
+            &windows,
+            "",
+            "أو على لينكس (أوبونتو 26.04):",
+            &ubuntu,
+            "وطريقة تثبيته هنا:",
+            &how,
+            "",
+            "وإن حذّرك ويندوز فلأنه نسخة تجريبية غير موقّعة بعد 🙂",
         ],
-        Lang::English => [
-            "Hello 🌿",
-            "This is Qallap: typed in the wrong keyboard layout, Arabic or English? Tap Shift \
-             twice and the word is rewritten. It also has shortcuts for long phrases, and pastes \
-             what you copied earlier.",
-            "Free, open source, and it uses no network.",
-            SLOGAN_ENGLISH,
+        Lang::English => &[
+            "Hi there 🌿",
+            "You should try Qallap 😄",
+            "It fixes typing in the wrong language: typed Arabic with the keyboard on \
+             English? Tap Shift twice and it comes out right ✨",
+            "It's free, and really good!",
             "",
-            "Direct download (Windows 10 and 11):",
-            &link,
-            "It is a beta and not signed yet, so Windows may warn before running it.",
+            "Get it for Windows:",
+            &windows,
+            "",
+            "Or for Linux (Ubuntu 26.04):",
+            &ubuntu,
+            "How to install it:",
+            &how,
+            "",
+            "If Windows warns you, it's because this beta isn't signed yet 🙂",
         ],
     };
     lines.join("\r\n")
@@ -728,12 +740,14 @@ mod tests {
     }
 
     #[test]
-    fn the_share_message_carries_the_direct_download() {
+    fn the_share_message_carries_the_direct_downloads() {
         let version = env!("CARGO_PKG_VERSION");
         for lang in [Lang::Arabic, Lang::English] {
             let message = share_message(lang);
-            let link = format!("/releases/download/v{version}/qallap-{version}-setup.exe\r\n");
-            assert!(message.contains(&link), "{message}");
+            for file in ["setup.exe", "gnome.zip"] {
+                let link = format!("/releases/download/v{version}/qallap-{version}-{file}\r\n");
+                assert!(message.contains(&link), "{message}");
+            }
         }
     }
 
