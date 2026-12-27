@@ -293,6 +293,12 @@ pub fn refusal(why: &Refusal, lang: Lang) -> String {
             format!("«{name}»: الاختصار بلا مسافات ولا = ولا يبدأ بـ #.")
         }
         Refusal::BadName(name) => format!("\"{name}\": no spaces or =, and no # at the start."),
+        Refusal::Untypeable(name) if arabic => {
+            format!("«{name}» لا تكتبه لوحة المفاتيح: استعمل حروف لغة واحدة.")
+        }
+        Refusal::Untypeable(name) => {
+            format!("\"{name}\" cannot be typed: use the letters of one language.")
+        }
         Refusal::Taken(name) if arabic => format!("«{name}» مستعمل في اختصار آخر."),
         Refusal::Taken(name) => format!("\"{name}\" is already used by another shortcut."),
         Refusal::EmptyText => pick("اكتب النص الذي يظهر.", "Give the text that should appear."),
@@ -744,6 +750,7 @@ mod tests {
         let all = [
             Refusal::EmptyName,
             Refusal::BadName("x".into()),
+            Refusal::Untypeable("x".into()),
             Refusal::Taken("x".into()),
             Refusal::EmptyText,
             Refusal::LineBreak,

@@ -184,7 +184,7 @@ impl Session {
             return (Verdict::Hold, job);
         }
         if let Some(id) = layout {
-            self.engine.set_layout(id);
+            self.engine.layout_at(k, id);
         }
         let mut job = self
             .engine

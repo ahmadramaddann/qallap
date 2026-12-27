@@ -2,6 +2,18 @@
 
 All notable changes to Qallab are listed here.
 
+## [0.8.0] - pre-release
+
+- A word broken in the middle, by a keypad key or half a minute's pause, is
+  left as it is: before, a double Shift converted only what came after the
+  break.
+- **Windows:** undoing a fix with a second double Shift now works in a program
+  that is slow to change its layout.
+- **Windows:** converting a selection leaves your clipboard as it was in a
+  program that writes its copy twice.
+- **Windows:** invisible direction marks in a pasted shortcut name are removed,
+  and a name that neither layout can type is refused instead of saved.
+
 ## [0.7.1] - pre-release
 
 - **Windows:** the installer closes a running Qallap itself, when upgrading and

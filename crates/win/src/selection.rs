@@ -32,12 +32,17 @@ const COPY_STEPS: u32 = 100;
 /// Each attempt itself waits for the clipboard, so this is a couple of seconds.
 const RESTORE_ATTEMPTS: u32 = 20;
 
-/// Copies the selection, then puts the clipboard back as it was.
-pub fn copy_selection(clipboard: &mut impl Clipboard) -> Option<String> {
+/// Some programs write the clipboard twice for one copy, so it is watched this
+/// long after it is put back.
+const SECOND_WRITE_STEPS: u32 = 20;
+
+/// Copies the selection, gives it to `answer`, and leaves the clipboard as it
+/// was. The answer does not wait for the watching that follows.
+pub fn copy_selection(clipboard: &mut impl Clipboard, answer: impl FnOnce(Option<String>)) {
     let before = clipboard.sequence();
     // Asked last: saving the clipboard can take any length of time.
     if !clipboard.still_wanted() {
-        return None;
+        return answer(None);
     }
     clipboard.copy();
     let changed = (0..COPY_STEPS).any(|_| {
@@ -46,16 +51,37 @@ pub fn copy_selection(clipboard: &mut impl Clipboard) -> Option<String> {
     });
     if !changed {
         clipboard.gave_up();
-        return None;
+        return answer(None);
     }
     let text = clipboard.read_text();
+    put_back(clipboard);
+    let mut seen = clipboard.sequence();
+    answer(text.clone().filter(|text| usable_copy(text)));
+    let Some(text) = text else { return };
+    for _ in 0..SECOND_WRITE_STEPS {
+        clipboard.pause();
+        let now = clipboard.sequence();
+        if now == seen {
+            continue;
+        }
+        // Only the same text again is the program's second write. Anything
+        // else was copied by the person meanwhile, and stays.
+        match clipboard.read_text() {
+            Some(again) if again == text => return put_back(clipboard),
+            Some(_) => seen = now,
+            // Still being written.
+            None => {}
+        }
+    }
+}
+
+fn put_back(clipboard: &mut impl Clipboard) {
     for _ in 0..RESTORE_ATTEMPTS {
         if clipboard.restore() {
             break;
         }
         clipboard.pause();
     }
-    text.filter(|text| usable_copy(text))
 }
 
 /// The most UTF-16 units read: enough to know a selection is over the limit.
@@ -80,12 +106,12 @@ mod sys {
     use crate::util;
     use crate::{focus, send};
 
-    /// The selected text, or `None` if there is none that can safely be typed
-    /// over.
-    pub fn read_selection(still_wanted: impl Fn() -> bool) -> Option<String> {
+    /// Gives `answer` the selected text, or `None` if there is none that can
+    /// safely be typed over.
+    pub fn read_selection(still_wanted: impl Fn() -> bool, answer: impl FnOnce(Option<String>)) {
         match by_accessibility() {
-            Ok(selection) => selection,
-            Err(()) => by_copying(still_wanted),
+            Ok(selection) => answer(selection),
+            Err(()) => by_copying(still_wanted, answer),
         }
     }
 
@@ -156,19 +182,32 @@ mod sys {
 
     /// Copies with Ctrl+Insert. If the clipboard cannot be saved completely,
     /// it is left alone.
-    fn by_copying(still_wanted: impl Fn() -> bool) -> Option<String> {
+    fn by_copying(still_wanted: impl Fn() -> bool, answer: impl FnOnce(Option<String>)) {
         // Neither the selection nor what is put back is something the user copied.
         let _own = OwnUse::of(&OWN_USES);
-        copy_selection(&mut System {
-            before: clipboard::snapshot()?,
-            still_wanted,
-        })
+        let Some(before) = clipboard::snapshot() else {
+            return answer(None);
+        };
+        copy_selection(
+            &mut System {
+                before,
+                still_wanted,
+            },
+            answer,
+        );
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The answer `copy_selection` gives.
+    fn copy(clipboard: &mut impl Clipboard) -> Option<String> {
+        let mut answered = None;
+        copy_selection(clipboard, |text| answered = Some(text));
+        answered.expect("an answer")
+    }
 
     /// A clipboard holding "mine", and a program that copies "theirs".
     struct Fake {
@@ -243,7 +282,7 @@ mod tests {
     #[test]
     fn the_clipboard_is_put_back_after_copying() {
         let mut clipboard = Fake::new(2, 0);
-        assert_eq!(copy_selection(&mut clipboard).as_deref(), Some("theirs"));
+        assert_eq!(copy(&mut clipboard).as_deref(), Some("theirs"));
         assert_eq!(clipboard.holds, "mine");
     }
 
@@ -251,7 +290,7 @@ mod tests {
     #[test]
     fn a_slow_copy_does_not_cost_the_clipboard() {
         let mut clipboard = Fake::new(80, 0);
-        copy_selection(&mut clipboard);
+        copy(&mut clipboard);
         after_a_while(&mut clipboard);
         assert_eq!(clipboard.holds, "mine");
     }
@@ -260,7 +299,7 @@ mod tests {
     #[test]
     fn restoring_is_tried_again_while_the_clipboard_is_busy() {
         let mut clipboard = Fake::new(2, 5);
-        copy_selection(&mut clipboard);
+        copy(&mut clipboard);
         after_a_while(&mut clipboard);
         assert_eq!(clipboard.holds, "mine");
     }
@@ -269,7 +308,7 @@ mod tests {
     #[test]
     fn nothing_copied_leaves_the_clipboard_alone() {
         let mut clipboard = Fake::new(u32::MAX, 0);
-        assert_eq!(copy_selection(&mut clipboard), None);
+        assert_eq!(copy(&mut clipboard), None);
         assert_eq!(clipboard.sequence, 7);
     }
 
@@ -277,10 +316,10 @@ mod tests {
     #[test]
     fn a_copy_given_up_on_is_reported() {
         let mut clipboard = Fake::new(150, 0);
-        assert_eq!(copy_selection(&mut clipboard), None);
+        assert_eq!(copy(&mut clipboard), None);
         assert!(clipboard.gave_up);
         let mut clipboard = Fake::new(2, 0);
-        copy_selection(&mut clipboard);
+        copy(&mut clipboard);
         assert!(!clipboard.gave_up);
     }
 
@@ -290,7 +329,7 @@ mod tests {
     fn a_request_nobody_waits_for_presses_no_keys() {
         let mut clipboard = Fake::new(2, 0);
         clipboard.wanted = false;
-        assert_eq!(copy_selection(&mut clipboard), None);
+        assert_eq!(copy(&mut clipboard), None);
         assert_eq!(clipboard.waited, None, "asked to copy");
         assert!(!clipboard.gave_up);
     }
@@ -304,5 +343,112 @@ mod tests {
         assert!(!usable_copy("a whole line\r\n"));
         assert!(!usable_copy("cell\n"));
         assert!(!usable_copy(""));
+    }
+
+    /// WIN-9: some programs write the clipboard twice for one copy.
+    #[test]
+    fn a_second_write_does_not_cost_the_clipboard() {
+        struct Twice(Fake);
+        impl Clipboard for Twice {
+            fn sequence(&mut self) -> u32 {
+                self.0.sequence()
+            }
+            fn still_wanted(&mut self) -> bool {
+                self.0.still_wanted()
+            }
+            fn copy(&mut self) {
+                self.0.copy();
+            }
+            fn read_text(&mut self) -> Option<String> {
+                self.0.read_text()
+            }
+            fn restore(&mut self) -> bool {
+                self.0.restore()
+            }
+            fn gave_up(&mut self) {
+                self.0.gave_up();
+            }
+            fn pause(&mut self) {
+                self.0.pause();
+                if self.0.waited == Some(5) {
+                    self.0.holds = "theirs";
+                    self.0.sequence += 1;
+                }
+            }
+        }
+        let mut clipboard = Twice(Fake::new(2, 0));
+        assert_eq!(copy(&mut clipboard).as_deref(), Some("theirs"));
+        // The second write comes now, if it has not already.
+        for _ in 0..20 {
+            clipboard.pause();
+        }
+        assert_eq!(clipboard.0.holds, "mine");
+    }
+
+    /// The keyboard is held until the answer: it must not wait for the watch.
+    #[test]
+    fn the_answer_does_not_wait_for_a_second_write() {
+        let mut clipboard = Watched::new(u32::MAX, "");
+        let pauses = clipboard.pauses.clone();
+        let mut answered_after = None;
+        copy_selection(&mut clipboard, |_| answered_after = Some(pauses.get()));
+        assert_eq!(answered_after, Some(2));
+        assert_eq!(pauses.get(), 2 + SECOND_WRITE_STEPS);
+    }
+
+    /// A copy the person makes just after the conversion is theirs to keep.
+    #[test]
+    fn a_copy_made_while_watching_stays() {
+        let mut clipboard = Watched::new(5, "new");
+        copy(&mut clipboard);
+        assert_eq!(clipboard.inner.holds, "new");
+    }
+
+    /// Writes `then` to the clipboard at pause `at`, counting the pauses.
+    struct Watched {
+        inner: Fake,
+        pauses: std::rc::Rc<std::cell::Cell<u32>>,
+        at: u32,
+        then: &'static str,
+    }
+
+    impl Watched {
+        fn new(at: u32, then: &'static str) -> Self {
+            Self {
+                inner: Fake::new(2, 0),
+                pauses: Default::default(),
+                at,
+                then,
+            }
+        }
+    }
+
+    impl Clipboard for Watched {
+        fn sequence(&mut self) -> u32 {
+            self.inner.sequence()
+        }
+        fn still_wanted(&mut self) -> bool {
+            self.inner.still_wanted()
+        }
+        fn copy(&mut self) {
+            self.inner.copy();
+        }
+        fn read_text(&mut self) -> Option<String> {
+            self.inner.read_text()
+        }
+        fn restore(&mut self) -> bool {
+            self.inner.restore()
+        }
+        fn gave_up(&mut self) {
+            self.inner.gave_up();
+        }
+        fn pause(&mut self) {
+            self.inner.pause();
+            self.pauses.set(self.pauses.get() + 1);
+            if self.pauses.get() == self.at {
+                self.inner.holds = self.then;
+                self.inner.sequence += 1;
+            }
+        }
     }
 }
