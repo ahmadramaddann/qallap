@@ -2,7 +2,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {configFile, readFile} from './shortcuts.js';
+import {MAX_BYTES, configFile, readFile} from './shortcuts.js';
 
 const WRITABLE = ['shortcuts.txt', 'settings.ini', 'welcomed'];
 
@@ -34,6 +34,9 @@ export function save(name, text) {
     try {
         GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o700);
         const bytes = new TextEncoder().encode(text);
+        // A longer file would not be read again.
+        if (bytes.length > MAX_BYTES)
+            return false;
         const file = Gio.File.new_for_path(path);
         if (bytes.length === 0) {
             file.replace(null, false, Gio.FileCreateFlags.NONE, null).close(null);

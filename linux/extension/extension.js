@@ -32,6 +32,7 @@ export default class Qallap extends Extension {
             onPause: () => this._hook?.togglePause(),
             onRestart: () => this._restart(),
             onOpen: () => this.openPreferences(),
+            language: () => this._core?.settings(this._settingsFile()).language ?? 'auto',
             version: this.metadata['version-name'],
         });
         Main.panel.addToStatusArea(this.uuid, this._icon);
@@ -74,6 +75,10 @@ export default class Qallap extends Extension {
         this._icon = null;
         // _paused and _stopped are kept: GNOME turns extensions off and on by
         // itself, at the lock screen and when another one is turned off.
+    }
+
+    _settingsFile() {
+        return this.readConfig('settings.ini') ?? '';
     }
 
     /** Tries again after an error, when asked to from the menu. */
@@ -120,7 +125,8 @@ export default class Qallap extends Extension {
             const core = this.newCore(...pair);
             // "Start with the computer" unticked in the window: asked once
             // after logging in.
-            this._paused ??= core.startsPaused(this.readConfig('settings.ini') ?? '');
+            this._paused ??= core.settings(this._settingsFile()).startPaused;
+            this._core = core;
             const hook = new Hook(core, {
                 lookUp,
                 onPaused: paused => {
@@ -148,6 +154,7 @@ export default class Qallap extends Extension {
     _stop() {
         this._hook?.disable();
         this._hook = null;
+        this._core = null;
         this._pair = '';
     }
 }

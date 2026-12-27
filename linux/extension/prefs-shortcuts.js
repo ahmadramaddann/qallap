@@ -4,7 +4,7 @@ import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
 import {exists, load, save} from './prefs-files.js';
-import {button, tryGroup} from './prefs-widgets.js';
+import {button, tryGroup, typed} from './prefs-widgets.js';
 
 const FILE = 'shortcuts.txt';
 
@@ -31,20 +31,25 @@ export class ShortcutsPage {
             edit.add(row);
         }
 
-        const buttons = new Adw.WrapBox({child_spacing: 6, line_spacing: 6, margin_top: 12});
         this._suggest = new Gtk.MenuButton({label: say('suggestions'), valign: Gtk.Align.CENTER});
         this._add = button(say('add'), () => this._change(0), 'suggested-action');
         this._save = button(say('saveChange'), () => this._change(1));
         this._delete = button(say('delete'), () => this._confirmDelete(), 'destructive-action');
         this._clear = button(say('clear'), () => this._select(null));
-        for (const widget of [
-            this._add, this._save, this._delete, this._clear,
-            button(say('insertDate'), () => this._insert('{date}')),
-            button(say('insertTime'), () => this._insert('{time}')),
-            this._suggest,
-        ])
-            buttons.append(widget);
-        edit.add(buttons);
+        // What fills the boxes, then what is done with them.
+        for (const row of [
+            [
+                button(say('insertDate'), () => this._insert('{date}')),
+                button(say('insertTime'), () => this._insert('{time}')),
+                this._suggest,
+            ],
+            [this._add, this._save, this._delete, this._clear],
+        ]) {
+            const buttons = new Adw.WrapBox({child_spacing: 6, line_spacing: 6, margin_top: 12});
+            for (const widget of row)
+                buttons.append(widget);
+            edit.add(buttons);
+        }
         this._message = new Gtk.Label({wrap: true, xalign: 0, margin_top: 6});
         this._message.visible = false;
         edit.add(this._message);
@@ -104,7 +109,7 @@ export class ShortcutsPage {
         this._list.remove_all();
         for (const entry of this._entries) {
             const row = new Adw.ActionRow({
-                title: `‎=${entry.names}`, subtitle: entry.shown,
+                title: typed(entry.names), subtitle: entry.shown,
                 use_markup: false, activatable: true, subtitle_lines: 2,
             });
             row.entry = entry;
@@ -131,7 +136,7 @@ export class ShortcutsPage {
             title.add_css_class('heading');
             box.append(title);
             for (const [name, text] of group.items) {
-                const item = button(`‎=${name}   ${text}`, () => {
+                const item = button(`${typed(name)}   ${text}`, () => {
                     popover.popdown();
                     this._select(null);
                     this._name.text = name;
@@ -188,7 +193,7 @@ export class ShortcutsPage {
     _confirmDelete() {
         const {say} = this._app.words;
         const dialog = new Adw.AlertDialog({
-            heading: say('confirmDelete'), body: `‎=${this._selected.names}`,
+            heading: say('confirmDelete'), body: typed(this._selected.names),
         });
         dialog.add_response('cancel', say('cancel'));
         dialog.add_response('delete', say('delete'));

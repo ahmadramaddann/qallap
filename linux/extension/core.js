@@ -76,12 +76,12 @@ export class Core {
         new Uint8Array(this._wasm.memory.buffer, at, bytes.length).set(bytes);
     }
 
-    /** Whether the settings file says to wait until resumed. */
-    startsPaused(settings) {
-        this._give(settings);
+    /** The language and whether to wait until resumed, from the settings. */
+    settings(file) {
+        this._give(file);
         const length = this._wasm.qallap_settings();
         const said = new Uint8Array(this._wasm.memory.buffer, this._wasm.qallap_said(), length);
-        return JSON.parse(this._decoder.decode(said)).startPaused;
+        return JSON.parse(this._decoder.decode(said));
     }
 
     releaseAll() {

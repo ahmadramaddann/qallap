@@ -2,6 +2,15 @@
 import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 
+/**
+ * A shortcut as it is typed, with the = on the side its own name starts from:
+ * the right for an Arabic name, the left for any other.
+ */
+export function typed(name) {
+    const arabic = /^\P{L}*\p{Script=Arabic}/u.test(name);
+    return `${arabic ? '\u200F' : '\u200E'}=${name}`;
+}
+
 export function button(label, onClick, style) {
     const widget = new Gtk.Button({label, valign: Gtk.Align.CENTER});
     if (style)

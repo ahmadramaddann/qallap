@@ -1,7 +1,7 @@
 // Reads the user's files for core to understand. Nothing is written.
 import GLib from 'gi://GLib';
 
-const MAX_BYTES = 1024 * 1024;
+export const MAX_BYTES = 1024 * 1024;
 
 /**
  * The text of a file: null if there is nothing there, and '' if what is there

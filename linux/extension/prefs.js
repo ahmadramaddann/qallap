@@ -25,14 +25,24 @@ function layoutPair() {
     return [ENGLISH[english], ARABIC[arabic]];
 }
 
+// GNOME takes a window for closed as soon as closing is asked for, even if we
+// then ask "are you sure", and two seconds later ends this process under it.
+// Its service does not while this is set.
+const PERSIST = 'SHELL_DBUS_PERSIST';
+
+/** The window still open, if there is one: GNOME may have forgotten it. */
+let open = null;
+
 export default class QallapPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const logic = new Logic(`${this.path}/qallap.wasm`);
         const version = this.metadata['version-name'] ?? '';
         const app = {window, logic, version, url: this.metadata.url, pair: layoutPair()};
-        const direction = Gtk.Widget.get_default_direction();
+        const earlier = open;
+        const direction = earlier?.direction ?? Gtk.Widget.get_default_direction();
         const pages = [];
         let shortcuts = null;
+        let closing = false;
 
         const build = () => {
             const chosen = logic.settings(load('settings.ini') ?? '').language;
@@ -44,7 +54,8 @@ export default class QallapPreferences extends ExtensionPreferences {
             window.set_direction(wanted);
 
             const visible = window.visible_page_name;
-            const draft = shortcuts?.draft();
+            // Across a change of language, or from the window this one replaces.
+            const draft = shortcuts?.draft() ?? earlier?.draft();
             for (const page of pages.splice(0))
                 window.remove(page);
             window.title = app.arabic ? 'قلّاب' : 'Qallap';
@@ -88,10 +99,35 @@ export default class QallapPreferences extends ExtensionPreferences {
             window.visible_page_name = 'how-to';
         }
 
-        let closing = false;
+        const mine = {
+            direction,
+            draft: () => shortcuts.draft(),
+            leave: () => {
+                closing = true;
+                window.close();
+            },
+        };
+        open = mine;
+        GLib.setenv(PERSIST, '1', true);
+        // Only once this one is on screen: GNOME still has to show it, and
+        // closing the other makes it forget which window that is.
+        if (earlier) {
+            const shown = window.connect('map', () => {
+                window.disconnect(shown);
+                GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                    earlier.leave();
+                    return GLib.SOURCE_REMOVE;
+                });
+            });
+        }
+
         window.connect('close-request', () => {
             if (closing || !shortcuts.unsaved()) {
-                Gtk.Widget.set_default_direction(direction);
+                if (open === mine) {
+                    open = null;
+                    GLib.unsetenv(PERSIST);
+                    Gtk.Widget.set_default_direction(direction);
+                }
                 return false;
             }
             const {say} = app.words;

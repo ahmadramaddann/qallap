@@ -1,5 +1,6 @@
 // Fast tests of hook.js with the real core, no GNOME session needed:
 //   gjs -m linux/tests/sim/run.js [CASE...]
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import System from 'system';
 
@@ -13,7 +14,8 @@ const wasm = `${target}/wasm32-unknown-unknown/release/qallap_wasm.wasm`;
 // hook.js and extension.js as they are, but for what they import from GNOME.
 const staging = GLib.dir_make_tmp('qallap-sim-XXXXXX');
 const read = path => new TextDecoder().decode(GLib.file_get_contents(path)[1]);
-const modules = ['core.js', 'hook.js', 'extension.js', 'shortcuts.js', 'layouts.js'];
+const modules = ['core.js', 'hook.js', 'extension.js', 'shortcuts.js', 'layouts.js',
+    'prefs-core.js', 'prefs-files.js'];
 for (const name of modules) {
     let source = read(`${root}/linux/extension/${name}`);
     if (name === 'hook.js' || name === 'extension.js') {
@@ -585,6 +587,18 @@ const cases = {
         extension.enable();
         equal(world.icon.paused, false, 'after off and on');
         extension.disable();
+    },
+
+    async window_keeps_what_it_does_not_change() {
+        // On its own, with a folder of its own for the files.
+        const config = GLib.dir_make_tmp('qallap-files-XXXXXX');
+        const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDOUT_PIPE});
+        launcher.setenv('XDG_CONFIG_HOME', config, true);
+        const process = launcher.spawnv(['gjs', '-m', `${root}/linux/tests/sim/files.js`,
+            staging, wasm]);
+        const [, output] = process.communicate_utf8(null, null);
+        GLib.spawn_sync(null, ['rm', '-r', config], null, GLib.SpawnFlags.SEARCH_PATH, null);
+        equal(output.trim(), 'ok', 'the files');
     },
 
     // LIN-5
