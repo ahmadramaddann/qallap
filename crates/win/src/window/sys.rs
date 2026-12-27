@@ -10,18 +10,19 @@ use qallap_core::shortcuts_doc::{Entry, Refusal, ShortcutsDoc};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, COLOR_BTNFACE, CreateFontW, CreateSolidBrush,
-    DEFAULT_CHARSET, DT_CENTER, DT_NOPREFIX, DT_RTLREADING, DT_SINGLELINE, DT_VCENTER,
-    DeleteObject, DrawFocusRect, DrawTextW, FW_NORMAL, FillRect, GetMonitorInfoW, GetSysColorBrush,
-    HFONT, InflateRect, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint,
-    OUT_DEFAULT_PRECIS, SetBkMode, SetTextColor, TRANSPARENT,
+    DEFAULT_CHARSET, DT_CENTER, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DeleteObject,
+    DrawFocusRect, DrawTextW, FW_NORMAL, FillRect, GetMonitorInfoW, GetSysColorBrush, HFONT,
+    InflateRect, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint,
+    MonitorFromRect, OUT_DEFAULT_PRECIS, SetBkMode, SetTextColor, TRANSPARENT,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Controls::{
     DRAWITEMSTRUCT, EM_REPLACESEL, HKM_GETHOTKEY, HKM_SETHOTKEY, ICC_HOTKEY_CLASS,
-    ICC_LISTVIEW_CLASSES, ICC_TAB_CLASSES, INITCOMMONCONTROLSEX, InitCommonControlsEx, LVCF_TEXT,
-    LVCF_WIDTH, LVCOLUMNW, LVIF_TEXT, LVITEMW, LVM_DELETEALLITEMS, LVM_GETNEXTITEM,
-    LVM_INSERTCOLUMNW, LVM_INSERTITEMW, LVM_SETCOLUMNWIDTH, LVM_SETEXTENDEDLISTVIEWSTYLE,
+    ICC_LISTVIEW_CLASSES, ICC_TAB_CLASSES, INITCOMMONCONTROLSEX, InitCommonControlsEx,
+    LIST_VIEW_ITEM_STATE_FLAGS, LVCF_TEXT, LVCF_WIDTH, LVCOLUMNW, LVIF_STATE, LVIF_TEXT,
+    LVIS_FOCUSED, LVIS_SELECTED, LVITEMW, LVM_DELETEALLITEMS, LVM_GETNEXTITEM, LVM_INSERTCOLUMNW,
+    LVM_INSERTITEMW, LVM_SETCOLUMNWIDTH, LVM_SETEXTENDEDLISTVIEWSTYLE, LVM_SETITEMSTATE,
     LVM_SETITEMTEXTW, LVN_ITEMCHANGED, LVNI_SELECTED, LVS_EX_FULLROWSELECT, LVS_NOSORTHEADER,
     LVS_REPORT, LVS_SHOWSELALWAYS, LVS_SINGLESEL, NMHDR, ODS_DISABLED, ODS_FOCUS, ODS_NOFOCUSRECT,
     ODS_SELECTED, TCIF_TEXT, TCITEMW, TCM_DELETEALLITEMS, TCM_GETCURSEL, TCM_INSERTITEMW,
@@ -29,7 +30,8 @@ use windows::Win32::UI::Controls::{
 };
 use windows::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    EnableWindow, GetFocus, MAPVK_VK_TO_VSC, MAPVK_VSC_TO_VK, MapVirtualKeyW, SetFocus,
+    EnableWindow, GetFocus, IsWindowEnabled, MAPVK_VK_TO_VSC, MAPVK_VSC_TO_VK, MapVirtualKeyW,
+    SetFocus,
 };
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -37,23 +39,24 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CB_SETCURSEL, CBN_SELCHANGE, CBS_DROPDOWNLIST, CreatePopupMenu, CreateWindowExW,
     DefWindowProcW, DestroyMenu, DestroyWindow, ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE,
     ES_WANTRETURN, GetClientRect, GetCursorPos, GetDlgItem, GetNextDlgTabItem, GetWindowRect,
-    GetWindowTextLengthW, GetWindowTextW, HMENU, IDC_ARROW, IDCANCEL, IDNO, IDOK, IDYES,
-    IsDialogMessageW, IsIconic, KillTimer, LoadCursorW, LoadIconW, MB_DEFBUTTON2, MB_ICONQUESTION,
-    MB_RIGHT, MB_RTLREADING, MB_YESNO, MF_CHECKED, MF_GRAYED, MF_POPUP, MF_STRING, MSG,
-    MessageBoxW, RegisterClassW, SPI_GETCLIENTAREAANIMATION, SW_HIDE, SW_SHOW, SW_SHOWNORMAL,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
-    SendMessageW, SetForegroundWindow, SetTimer, SetWindowPos, SetWindowTextW, ShowWindow,
-    SystemParametersInfoW, TPM_LAYOUTRTL, TPM_NONOTIFY, TPM_RETURNCMD, TrackPopupMenu,
-    WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE, WM_COMMAND, WM_DESTROY, WM_DPICHANGED, WM_DRAWITEM,
-    WM_NEXTDLGCTL, WM_NOTIFY, WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE, WM_TIMER, WNDCLASSW,
-    WS_BORDER, WS_CHILD, WS_EX_CLIENTEDGE, WS_EX_LAYOUTRTL, WS_OVERLAPPEDWINDOW, WS_TABSTOP,
-    WS_VISIBLE, WS_VSCROLL,
+    GetWindowTextLengthW, GetWindowTextW, HMENU, IDC_ARROW, IDCANCEL, IDOK, IsChild,
+    IsDialogMessageW, IsIconic, IsWindowVisible, KillTimer, LoadCursorW, LoadIconW, MF_CHECKED,
+    MF_GRAYED, MF_POPUP, MF_STRING, MINMAXINFO, MSG, RegisterClassW, SPI_GETCLIENTAREAANIMATION,
+    SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetForegroundWindow, SetTimer,
+    SetWindowPos, SetWindowTextW, ShowWindow, SystemParametersInfoW, TPM_LAYOUTRTL, TPM_NONOTIFY,
+    TPM_RETURNCMD, TrackPopupMenu, WA_INACTIVE, WINDOW_EX_STYLE, WINDOW_STYLE, WM_ACTIVATE,
+    WM_CLOSE, WM_COMMAND, WM_DESTROY, WM_DPICHANGED, WM_DRAWITEM, WM_GETMINMAXINFO, WM_NEXTDLGCTL,
+    WM_NOTIFY, WM_SETFOCUS, WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE, WM_TIMER, WNDCLASSW, WS_BORDER,
+    WS_CHILD, WS_EX_CLIENTEDGE, WS_EX_LAYOUTRTL, WS_OVERLAPPEDWINDOW, WS_TABSTOP, WS_VISIBLE,
+    WS_VSCROLL,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR, PWSTR, w};
 
 use super::canvas::{self, Picture};
 use super::keys::{self, Choice, Which};
 use super::suggest;
+use super::{HEIGHT, WIDTH, a11y, ask, fit, unsaved};
 use super::{Tab, animates, keeps_a_name, rows, scale};
 use crate::help::{self, Feature, scene};
 use crate::sticky::{self, Offer};
@@ -218,14 +221,16 @@ const EDITING: [i32; 8] = [
 ];
 
 // Sizes at 96 dpi.
-const WIDTH: i32 = 600;
-const HEIGHT: i32 = 540;
 const MARGIN: i32 = 16;
 const GAP: i32 = 8;
 const LINE: i32 = 24;
 const BUTTON: i32 = 28;
+/// The box to try things in and the picture give up height on a short screen,
+/// down to what still shows two lines, and the keys under the text.
 const TRY_HEIGHT: i32 = 72;
+const LEAST_TRY_HEIGHT: i32 = 44;
 const PICTURE_HEIGHT: i32 = 150;
+const LEAST_PICTURE_HEIGHT: i32 = 120;
 const NAME_WIDTH: i32 = 150;
 const FIRST_COLUMN: i32 = 170;
 
@@ -248,6 +253,14 @@ thread_local! {
     /// The one window, or 0, and its font.
     static WINDOW: Cell<isize> = const { Cell::new(0) };
     static FONT: Cell<isize> = const { Cell::new(0) };
+    /// The scale the window is drawn at: Windows', or less on a short screen.
+    static DPI: Cell<u32> = const { Cell::new(96) };
+    /// The least width and height, in pixels, the window can be made.
+    static LEAST: Cell<(i32, i32)> = const { Cell::new((0, 0)) };
+    /// The control that had the keyboard when the window was last left.
+    static LAST_FOCUS: Cell<isize> = const { Cell::new(0) };
+    /// A question is on screen, so no second one is put over it.
+    static ASKING: Cell<bool> = const { Cell::new(false) };
     /// Never borrowed across a call to Windows, which may call back into us.
     static STATE: RefCell<State> = const {
         RefCell::new(State {
@@ -272,22 +285,100 @@ fn current() -> Option<HWND> {
 /// Opens the window, or brings the open one forward, on `tab` if one is asked
 /// for.
 pub fn show(tab: Option<Tab>, lang: Lang) {
+    let fresh = current().is_none();
     // A window opened afresh starts at "How to use" unless a tab is asked for.
-    let tab = tab.or_else(|| current().is_none().then_some(Tab::HowTo));
-    if let Some(tab) = tab {
+    if let Some(tab) = tab.or_else(|| fresh.then_some(Tab::HowTo)) {
         STATE.with_borrow_mut(|state| state.tab = tab);
     }
-    if current().is_none() && create(lang, None).is_err() {
+    if fresh && create(lang, None).is_err() {
         return;
     }
     let Some(window) = current() else { return };
     show_page(window);
     // SAFETY: the window is ours and exists.
     unsafe {
-        let _ = ShowWindow(window, SW_SHOWNORMAL);
+        // A maximised window stays so.
+        let how = if IsIconic(window).as_bool() {
+            SW_RESTORE
+        } else {
+            SW_SHOW
+        };
+        let _ = ShowWindow(window, how);
         let _ = SetForegroundWindow(window);
     }
-    focus(window, ID_TRY_BOX);
+    // Otherwise the keyboard goes back to where the person left it.
+    if fresh || tab.is_some() {
+        focus(window, ID_TRY_BOX);
+    }
+}
+
+/// Gives the keyboard back to the control that had it, or else to the box to
+/// try things in.
+fn restore_focus(window: HWND) {
+    let last = crate::util::handle(LAST_FOCUS.get());
+    // SAFETY: a handle no longer in use is simply not our child.
+    let usable = unsafe {
+        IsChild(window, last).as_bool()
+            && IsWindowVisible(last).as_bool()
+            && IsWindowEnabled(last).as_bool()
+    };
+    if usable {
+        // SAFETY: the control is ours.
+        let _ = unsafe { SetFocus(Some(last)) };
+    } else {
+        focus(window, ID_TRY_BOX);
+    }
+}
+
+/// Puts a question, one at a time.
+fn question(window: HWND, lang: Lang, text: &str, yes: Text, no: Text) -> bool {
+    if ASKING.replace(true) {
+        return false;
+    }
+    let answer = ask::ask(
+        window,
+        lang == Lang::Arabic,
+        text,
+        strings::say(yes, lang),
+        strings::say(no, lang),
+    );
+    ASKING.set(false);
+    answer
+}
+
+/// Whether the window, if there is one, may be closed: at once when nothing in
+/// its boxes would be lost, and otherwise only if the person says so.
+pub fn may_close() -> bool {
+    let Some(window) = current() else { return true };
+    let name = get_text(window, ID_NAME);
+    let output = get_text(window, ID_OUTPUT);
+    let (lost, lang) = STATE.with_borrow(|state| {
+        let lost = state.loaded.is_some() && unsaved(&name, &output, &state.entries);
+        (lost, state.lang)
+    });
+    if !lost {
+        return true;
+    }
+    // So that what would be lost is in sight.
+    show(Some(Tab::Shortcuts), lang);
+    let close = question(
+        window,
+        lang,
+        strings::say(Text::ConfirmClose, lang),
+        Text::CloseAnyway,
+        Text::GoBack,
+    );
+    if !close {
+        focus(window, ID_NAME);
+    }
+    close
+}
+
+fn close(window: HWND) {
+    if may_close() && current() == Some(window) {
+        // SAFETY: the window is ours.
+        let _ = unsafe { DestroyWindow(window) };
+    }
 }
 
 fn focus(window: HWND, id: i32) {
@@ -321,6 +412,7 @@ fn show_page(window: HWND) {
     for (id, shown) in pages {
         set_shown(window, id, shown);
     }
+    show_try_label(window);
     show_sticky(window);
     show_own(window);
     move_picture(window);
@@ -394,7 +486,7 @@ fn draw_picture(window: HWND) {
         let (before, after) = scene::still(feature, &options, lang, now);
         Picture::Still(before, after)
     };
-    canvas::show(control, picture, lang);
+    canvas::show(control, picture, lang, DPI.get());
 }
 
 /// The warning and its button, on the first tab, when there is something to do.
@@ -590,8 +682,31 @@ fn fill_how_to(window: HWND) {
             send(window, ID_SUBTABS, TCM_SETCURSEL, index, 0);
         }
     }
-    set_text(window, ID_TRY_LABEL, &strings::try_label(&options, lang));
     show_feature(window);
+}
+
+/// What the box at the bottom asks for, which follows the page.
+fn show_try_label(window: HWND) {
+    let options = options();
+    let (feature, shortcut, lang) = STATE.with_borrow(|state| {
+        let feature = match state.tab {
+            Tab::HowTo => state.feature,
+            Tab::Shortcuts => Feature::Shortcuts,
+            Tab::Keys | Tab::About => Feature::FixWord,
+        };
+        let names = || state.entries.iter().flat_map(|entry| &entry.names);
+        // Today's date, which the help speaks of, while it is still there.
+        let shortcut = names()
+            .find(|name| *name == "d")
+            .or_else(|| names().next())
+            .cloned();
+        (feature, shortcut, state.lang)
+    });
+    let label = strings::try_label(&options, feature, shortcut.as_deref(), lang);
+    set_text(window, ID_TRY_LABEL, &label);
+    if let Some(control) = item(window, ID_TRY_BOX) {
+        a11y::describe(&[(control, &label)], &[]);
+    }
 }
 
 /// The chosen feature's lines, warning and picture.
@@ -599,6 +714,7 @@ fn show_feature(window: HWND) {
     let (feature, lang) = STATE.with_borrow(|state| (state.feature, state.lang));
     let lines = strings::help_lines(feature, &options(), lang).join("\r\n");
     set_text(window, ID_LINES, &lines);
+    show_try_label(window);
     show_sticky(window);
     draw_picture(window);
 }
@@ -633,6 +749,8 @@ fn switch_language(window: HWND) {
             let _ = paths::save_shortcuts(&path, &text, &paths::set_language(&text, lang));
         }
     }
+    let typed = [ID_NAME, ID_OUTPUT, ID_TRY_BOX].map(|id| (id, get_text(window, id)));
+    let chosen = selected(window);
     let mut at = RECT::default();
     // SAFETY: the window is ours; it is gone before the new one is made.
     let placed = unsafe {
@@ -645,8 +763,40 @@ fn switch_language(window: HWND) {
     {
         // SAFETY: the window is ours.
         let _ = unsafe { ShowWindow(window, SW_SHOWNORMAL) };
+        // The row first: choosing it fills the boxes from the file.
+        if let Some(chosen) = chosen {
+            select(window, &chosen);
+        }
+        for (id, text) in typed {
+            set_text(window, id, &text);
+        }
         focus(window, ID_LANGUAGE);
     }
+}
+
+/// Chooses the row of `entry`, if it is still there.
+fn select(window: HWND, entry: &Entry) {
+    let row = STATE.with_borrow(|state| {
+        state
+            .entries
+            .iter()
+            .position(|other| other.line == entry.line && other.names == entry.names)
+    });
+    let Some(row) = row else { return };
+    let wanted = LIST_VIEW_ITEM_STATE_FLAGS(LVIS_SELECTED.0 | LVIS_FOCUSED.0);
+    let item = LVITEMW {
+        mask: LVIF_STATE,
+        state: wanted,
+        stateMask: wanted,
+        ..Default::default()
+    };
+    send(
+        window,
+        ID_LIST,
+        LVM_SETITEMSTATE,
+        row,
+        (&raw const item) as isize,
+    );
 }
 
 /// The layouts in use, for refusing names typed with the same keys.
@@ -723,22 +873,21 @@ fn create(lang: Lang, at: Option<RECT>) -> windows::core::Result<()> {
             None,
         )?;
         WINDOW.set(window.0 as isize);
+        LAST_FOCUS.set(0);
         add_controls(window, lang)?;
-        let dpi = GetDpiForWindow(window);
-        let mut area = RECT {
-            left: 0,
-            top: 0,
-            right: scale(WIDTH, dpi),
-            bottom: scale(HEIGHT, dpi),
-        };
-        let _ = AdjustWindowRectExForDpi(&mut area, WS_OVERLAPPEDWINDOW, false, mirrored, dpi);
+        name_controls(window, lang);
+        // Onto the pointer's screen first: the size depends on which it is.
+        if at.is_none() {
+            centre(window);
+        }
+        let (width, height) = measure(window, GetDpiForWindow(window), None);
         let _ = SetWindowPos(
             window,
             None,
             0,
             0,
-            area.right - area.left,
-            area.bottom - area.top,
+            width,
+            height,
             SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
         );
         if at.is_none() {
@@ -755,7 +904,7 @@ fn create(lang: Lang, at: Option<RECT>) -> windows::core::Result<()> {
                 SWP_NOZORDER | SWP_NOACTIVATE,
             );
         }
-        set_font(window, dpi);
+        set_font(window, DPI.get());
         arrange(window);
         fill_how_to(window);
         fill_keys(window);
@@ -763,6 +912,58 @@ fn create(lang: Lang, at: Option<RECT>) -> windows::core::Result<()> {
         show_page(window);
     }
     Ok(())
+}
+
+/// The room for windows, clear of the taskbar, on the screen holding most of
+/// `at`, or else the window.
+fn work_area(window: HWND, at: Option<&RECT>) -> Option<RECT> {
+    let mut own = RECT::default();
+    // SAFETY: the window is ours; the structures are sized and outlive the calls.
+    unsafe {
+        let at = match at {
+            Some(at) => at,
+            None => {
+                GetWindowRect(window, &mut own).ok()?;
+                &own
+            }
+        };
+        let screen = MonitorFromRect(at, MONITOR_DEFAULTTONEAREST);
+        let mut info = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        GetMonitorInfoW(screen, &mut info)
+            .as_bool()
+            .then_some(info.rcWork)
+    }
+}
+
+/// Settles the scale to draw at on a screen of `dpi`, and gives the window's
+/// size there with its frame, which is also the least it can be made.
+fn measure(window: HWND, dpi: u32, at: Option<&RECT>) -> (i32, i32) {
+    let mut frame = RECT::default();
+    // SAFETY: `frame` outlives the call.
+    let _ = unsafe {
+        AdjustWindowRectExForDpi(
+            &mut frame,
+            WS_OVERLAPPEDWINDOW,
+            false,
+            WINDOW_EX_STYLE(0),
+            dpi,
+        )
+    };
+    let (around_x, around_y) = (frame.right - frame.left, frame.bottom - frame.top);
+    let (used, tall) = work_area(window, at).map_or((dpi, HEIGHT), |work| {
+        fit(
+            dpi,
+            work.right - work.left - around_x,
+            work.bottom - work.top - around_y,
+        )
+    });
+    DPI.set(used);
+    let size = (scale(WIDTH, used) + around_x, scale(tall, used) + around_y);
+    LEAST.set(size);
+    size
 }
 
 /// Puts the window in the middle of the screen the pointer is on, clear of the
@@ -940,6 +1141,42 @@ fn add_controls(window: HWND, lang: Lang) -> windows::core::Result<()> {
     Ok(())
 }
 
+/// Gives screen readers a name for each control that has none of its own.
+fn name_controls(window: HWND, lang: Lang) {
+    let say = |text| strings::say(text, lang).to_owned();
+    let mut named = vec![
+        (ID_LIST, say(Text::ShortcutsTab)),
+        (ID_NAME, say(Text::Name)),
+        (ID_OUTPUT, say(Text::Output)),
+    ];
+    // Four buttons read "Use it": each says what for.
+    let used = |title: &str| format!("{}: {title}", say(Text::KeysUse));
+    let words = [
+        (Text::KeysWord, ID_WORD, ID_WORD_OWN, ID_WORD_USE),
+        (Text::KeysSelection, ID_SEL, ID_SEL_OWN, ID_SEL_USE),
+    ];
+    for (title, list, own, button) in words {
+        let title = say(title);
+        named.push((list, title.clone()));
+        named.push((own, format!("{title}: {}", say(Text::KeysOwn))));
+        named.push((button, used(&title)));
+    }
+    for ((_, own, button), other) in OTHER_KEYS.into_iter().zip(keys::OTHERS) {
+        let title = say(other.title());
+        named.push((own, title.clone()));
+        named.push((button, used(&title)));
+    }
+    let named: Vec<(HWND, &str)> = named
+        .iter()
+        .filter_map(|(id, name)| Some((item(window, *id)?, name.as_str())))
+        .collect();
+    let live: Vec<HWND> = [ID_MESSAGE, ID_KEYS_MESSAGE]
+        .into_iter()
+        .filter_map(|id| item(window, id))
+        .collect();
+    a11y::describe(&named, &live);
+}
+
 fn item(window: HWND, id: i32) -> Option<HWND> {
     // SAFETY: the window is ours.
     unsafe { GetDlgItem(Some(window), id) }.ok()
@@ -957,6 +1194,9 @@ fn set_text(window: HWND, id: i32, text: &str) {
     if let Some(control) = item(window, id) {
         // SAFETY: the string outlives the call.
         let _ = unsafe { SetWindowTextW(control, &HSTRING::from(text)) };
+        if !text.is_empty() && [ID_MESSAGE, ID_KEYS_MESSAGE].contains(&id) {
+            a11y::announce(control);
+        }
     }
 }
 
@@ -1027,6 +1267,7 @@ fn reload(window: HWND) {
     if !readable {
         set_text(window, ID_MESSAGE, strings::say(Text::Unreadable, lang));
     }
+    show_try_label(window);
 }
 
 /// The chosen row's place in the list, which is its place in the entries.
@@ -1094,20 +1335,13 @@ fn change(window: HWND, what: Change) {
 }
 
 fn confirmed(window: HWND, entry: &Entry, lang: Lang) -> bool {
-    let question = format!(
-        "{}\n\n={}",
+    // The mark keeps "=d" from showing as "d=" in Arabic.
+    let text = format!(
+        "{}\n\n\u{200E}={}",
         strings::say(Text::ConfirmDelete, lang),
         entry.names.join(", ")
     );
-    let mut style = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2;
-    if lang == Lang::Arabic {
-        style |= MB_RTLREADING | MB_RIGHT;
-    }
-    // SAFETY: the strings outlive the call.
-    let answer =
-        unsafe { MessageBoxW(Some(window), &HSTRING::from(question), w!("Qallap"), style) };
-    debug_assert!(answer == IDYES || answer == IDNO);
-    answer == IDYES
+    question(window, lang, &text, Text::Delete, Text::Cancel)
 }
 
 fn insert(window: HWND, what: &str) {
@@ -1246,12 +1480,8 @@ fn command(window: HWND, id: i32) {
                 change(window, what);
             }
         }
-        // Esc. Closing drops what was typed in the box; the program keeps
-        // running.
-        id if id == IDCANCEL.0 => {
-            // SAFETY: the window is ours.
-            let _ = unsafe { DestroyWindow(window) };
-        }
+        // Esc. The program keeps running.
+        id if id == IDCANCEL.0 => close(window),
         _ => {
             for ((_, own, button), other) in OTHER_KEYS.into_iter().zip(keys::OTHERS) {
                 if id == button {
@@ -1333,7 +1563,7 @@ fn arrange(window: HWND) {
         if GetClientRect(window, &mut area).is_err() {
             return;
         }
-        (GetDpiForWindow(window), area)
+        (DPI.get(), area)
     };
     let px = |size| scale(size, dpi);
     let (margin, gap, line, button) = (px(MARGIN), px(GAP), px(LINE), px(BUTTON));
@@ -1345,8 +1575,13 @@ fn arrange(window: HWND) {
                 unsafe { SetWindowPos(control, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE) };
         }
     };
+    // What a short window lacks comes off the try box, then the picture.
+    let short = (HEIGHT - area.bottom * 96 / dpi as i32).max(0);
+    let try_height = (TRY_HEIGHT - short).max(LEAST_TRY_HEIGHT);
+    let spared = TRY_HEIGHT - LEAST_TRY_HEIGHT;
+    let picture_height = (PICTURE_HEIGHT - (short - spared).max(0)).max(LEAST_PICTURE_HEIGHT);
     // From the bottom up.
-    let try_box = area.bottom - margin - px(TRY_HEIGHT);
+    let try_box = area.bottom - margin - px(try_height);
     let try_label = try_box - line;
     let message = try_label - line - gap;
     // The suggestions have a row of their own, below the other buttons.
@@ -1370,8 +1605,9 @@ fn arrange(window: HWND) {
     let top = margin + button + gap;
     place(ID_LIST, margin, top, width, (labels - gap - top).max(0));
     place(ID_SUBTABS, margin, top, width, button);
-    place(ID_ABOUT, margin, top + gap, width, 11 * line);
-    let contact = top + gap + 11 * line;
+    let about = (11 * line).min(try_label - (top + gap) - 2 * (button + gap));
+    place(ID_ABOUT, margin, top + gap, width, about);
+    let contact = top + gap + about;
     place(ID_ISSUES, margin, contact, px(250), button);
     place(
         ID_COPY_MAIL,
@@ -1388,8 +1624,8 @@ fn arrange(window: HWND) {
         button,
     );
     let picture = top + button + gap;
-    place(ID_CANVAS, margin, picture, width, px(PICTURE_HEIGHT));
-    let lines = picture + px(PICTURE_HEIGHT) + gap;
+    place(ID_CANVAS, margin, picture, width, px(picture_height));
+    let lines = picture + px(picture_height) + gap;
     place(ID_LINES, margin, lines, width, 4 * line);
     let note = lines + 4 * line + gap;
     place(ID_STICKY_NOTE, margin, note, width, line);
@@ -1398,9 +1634,10 @@ fn arrange(window: HWND) {
     let mut y = top + gap;
     let title = px(150);
     let field = margin + title + gap;
-    let chooser = px(196);
+    let chooser = px(220);
+    let combo = px(112);
     let own_box = field + chooser + gap;
-    let apply_x = own_box + px(122) + gap;
+    let apply_x = own_box + combo + gap;
     let apply_width = margin + width - apply_x;
     let row = button + gap;
     for (_, list, own, apply) in lists() {
@@ -1412,17 +1649,17 @@ fn arrange(window: HWND) {
         place(label, margin, y + gap / 2, title, line);
         // A list's height is that of its open drop-down.
         place(list, field, y, chooser, px(300));
-        place(own, own_box, y, px(122), button);
+        place(own, own_box, y, combo, button);
         place(apply, apply_x, y, apply_width, button);
         y += row;
     }
     for (label, own, apply) in OTHER_KEYS {
         place(label, margin, y + gap / 2, title, line);
         place(own, field, y, chooser, button);
-        place(apply, own_box, y, px(122), button);
+        place(apply, own_box, y, combo, button);
         y += row;
     }
-    place(ID_KEYS_DEFAULTS, field, y, chooser + gap + px(122), button);
+    place(ID_KEYS_DEFAULTS, field, y, chooser + gap + combo, button);
     y += row;
     place(ID_KEYS_NOTE, margin, y, width, 2 * line);
     place(ID_KEYS_MESSAGE, margin, y + 2 * line, width, line);
@@ -1448,7 +1685,7 @@ fn arrange(window: HWND) {
     }
     place(ID_MESSAGE, margin, message, width, line);
     place(ID_TRY_LABEL, margin, try_label, width, line);
-    place(ID_TRY_BOX, margin, try_box, width, px(TRY_HEIGHT));
+    place(ID_TRY_BOX, margin, try_box, width, px(try_height));
     let first = px(FIRST_COLUMN);
     send(window, ID_LIST, LVM_SETCOLUMNWIDTH, 0, first as isize);
     let rest = (width - first - px(24)).max(px(100));
@@ -1470,10 +1707,8 @@ fn draw_suggest(item: &DRAWITEMSTRUCT) {
     let mut at = item.rcItem;
     let mut text = util::wide(strings::say(Text::Suggestions, lang));
     let end = text.len() - 1;
-    let mut format = DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX;
-    if lang == Lang::Arabic {
-        format |= DT_RTLREADING;
-    }
+    // No DT_RTLREADING: in a mirrored window it turns the line back around.
+    let format = DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX;
     // SAFETY: the device context is the message's; the brush is deleted here.
     unsafe {
         let brush = CreateSolidBrush(fill);
@@ -1526,20 +1761,50 @@ unsafe extern "system" fn window_proc(
         WM_DPICHANGED => {
             // SAFETY: for this message lparam points to a RECT.
             let to = unsafe { *(lparam.0 as *const RECT) };
-            set_font(window, (wparam.0 as u32) & 0xFFFF);
+            let (width, height) = measure(window, (wparam.0 as u32) & 0xFFFF, Some(&to));
+            set_font(window, DPI.get());
+            // As large as Windows says, within that screen.
+            let work = work_area(window, Some(&to)).unwrap_or(to);
+            let width = (to.right - to.left).min(work.right - work.left).max(width);
+            let height = (to.bottom - to.top).min(work.bottom - work.top).max(height);
+            let top = to.top.min(work.bottom - height).max(work.top);
             // SAFETY: the window is ours.
             let _ = unsafe {
                 SetWindowPos(
                     window,
                     None,
                     to.left,
-                    to.top,
-                    to.right - to.left,
-                    to.bottom - to.top,
+                    top,
+                    width,
+                    height,
                     SWP_NOZORDER | SWP_NOACTIVATE,
                 )
             };
+            arrange(window);
+            move_picture(window);
         }
+        WM_GETMINMAXINFO => {
+            let (x, y) = LEAST.get();
+            if x > 0 {
+                // SAFETY: for this message lparam points to this structure.
+                let limits = unsafe { &mut *(lparam.0 as *mut MINMAXINFO) };
+                limits.ptMinTrackSize = POINT { x, y };
+            }
+        }
+        // Windows would leave the keyboard with no control after Alt+Tab.
+        WM_ACTIVATE => {
+            if (wparam.0 as u32) & 0xFFFF == WA_INACTIVE {
+                // SAFETY: no arguments.
+                let focused = unsafe { GetFocus() };
+                // SAFETY: any handle may be asked about.
+                if unsafe { IsChild(window, focused) }.as_bool() {
+                    LAST_FOCUS.set(focused.0 as isize);
+                }
+            }
+            // SAFETY: passing on what we were given.
+            return unsafe { DefWindowProcW(window, message, wparam, lparam) };
+        }
+        WM_SETFOCUS => restore_focus(window),
         // A line was chosen in one of the lists of the Keys page.
         WM_COMMAND if (wparam.0 >> 16) as u32 == CBN_SELCHANGE => {
             let id = (wparam.0 & 0xFFFF) as i32;
@@ -1594,11 +1859,16 @@ unsafe extern "system" fn window_proc(
                 set_text(window, ID_MESSAGE, "");
             }
         }
-        WM_CLOSE => {
-            // SAFETY: as above.
-            let _ = unsafe { DestroyWindow(window) };
+        WM_CLOSE => close(window),
+        WM_DESTROY => {
+            let controls: Vec<HWND> = CONTROLS
+                .into_iter()
+                .filter_map(|id| item(window, id))
+                .collect();
+            a11y::forget(&controls);
+            WINDOW.set(0);
+            LEAST.set((0, 0));
         }
-        WM_DESTROY => WINDOW.set(0),
         // SAFETY: passing on what we were given.
         _ => return unsafe { DefWindowProcW(window, message, wparam, lparam) },
     }

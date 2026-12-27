@@ -18,6 +18,7 @@ use windows::Win32::Graphics::Gdi::{
     DT_NOCLIP, DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW, FW_BOLD,
     OUT_DEFAULT_PRECIS, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
 };
+use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::Registry::{
     HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
 };
@@ -50,6 +51,8 @@ use crate::{layouts, paths, util};
 const WM_APP_TRAY: u32 = WM_APP + 1;
 /// Sent by the hook thread: paused (1) or running (0).
 pub const WM_APP_PAUSED: u32 = WM_APP + 2;
+/// Sent by a second copy that was started: open the window.
+pub const WM_APP_SHOW: u32 = WM_APP + 3;
 
 /// `NIN_SELECT` with the keyboard flag.
 const NIN_KEYSELECT: u32 = NIN_SELECT | 1;
@@ -411,7 +414,12 @@ fn show_menu(window: HWND) {
         Item::EditSettings => edit(paths::SETTINGS_FILE),
         Item::StartWithWindows => set_start_with_windows(!starts_with_windows()),
         Item::About => window::show(Some(Tab::About), lang),
-        Item::Exit => quit(),
+        // Not without asking about what was typed and not saved.
+        Item::Exit => {
+            if window::may_close() {
+                quit();
+            }
+        }
     }
 }
 
@@ -439,6 +447,11 @@ unsafe extern "system" fn window_proc(
                 && let Some(lang) = with(|tray| tray.lang)
             {
                 // Outside `with`: making a window calls back into this thread.
+                window::show(None, lang);
+            }
+        }
+        WM_APP_SHOW => {
+            if let Some(lang) = with(|tray| tray.lang) {
                 window::show(None, lang);
             }
         }
@@ -529,6 +542,9 @@ pub fn run(
             None,
         )?
     };
+    // For the window's names to screen readers, and for opening web pages.
+    // SAFETY: the first thing this thread does with COM.
+    let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
     if let Some(dir) = paths::data_dir() {
         // A read-only profile only means there is nothing to edit.
         let _ = paths::ensure_files_in(&dir);

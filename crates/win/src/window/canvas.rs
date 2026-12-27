@@ -12,7 +12,6 @@ use windows::Win32::Graphics::Gdi::{
     InvalidateRect, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, RoundRect, SRCCOPY, SelectObject,
     SetBkMode, SetLayout, SetPixelV, SetTextColor, TRANSPARENT,
 };
-use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, DefWindowProcW, GetClientRect, IDC_ARROW, LoadCursorW, RegisterClassW,
     WM_ERASEBKGND, WM_PAINT, WNDCLASSW,
@@ -41,12 +40,12 @@ pub enum Picture {
 }
 
 thread_local! {
-    static PICTURE: RefCell<Option<(Picture, Lang)>> = const { RefCell::new(None) };
+    static PICTURE: RefCell<Option<(Picture, Lang, u32)>> = const { RefCell::new(None) };
 }
 
 /// Draws this from now on; nothing is redrawn when nothing changed.
-pub fn show(canvas: HWND, picture: Picture, lang: Lang) {
-    let next = Some((picture, lang));
+pub fn show(canvas: HWND, picture: Picture, lang: Lang, dpi: u32) {
+    let next = Some((picture, lang, dpi));
     let changed = PICTURE.with_borrow_mut(|current| {
         let changed = *current != next;
         if changed {
@@ -108,11 +107,12 @@ fn paint(window: HWND) {
         let bitmap = CreateCompatibleBitmap(screen, area.right.max(1), area.bottom.max(1));
         let old = SelectObject(memory, bitmap.into());
         FillRect(memory, &area, GetSysColorBrush(COLOR_BTNFACE));
-        if let Some((picture, lang)) = PICTURE.with_borrow(Clone::clone) {
+        if let Some((picture, lang, dpi)) = PICTURE.with_borrow(Clone::clone) {
             let pen = Pencil {
                 dc: memory,
-                dpi: GetDpiForWindow(window),
+                dpi,
                 width: area.right,
+                height: area.bottom,
                 rtl: lang == Lang::Arabic,
             };
             pen.picture(&picture);
@@ -139,6 +139,7 @@ struct Pencil {
     dc: HDC,
     dpi: u32,
     width: i32,
+    height: i32,
     rtl: bool,
 }
 
@@ -238,13 +239,15 @@ impl Pencil {
         let gap = px(10);
         let total: i32 = widths.iter().sum::<i32>() + gap * (widths.len() as i32 - 1).max(0);
         let mut left = (self.width - total) / 2;
+        // Nearer the text when the picture is a short one.
+        let top = px(90).min(self.height - px(46));
         for (cap, width) in frame.caps.iter().zip(widths) {
             let sunk = if cap.down { px(3) } else { 0 };
             let at = RECT {
                 left,
-                top: px(90) + sunk,
+                top: top + sunk,
                 right: left + width,
-                bottom: px(90) + px(40) + sunk,
+                bottom: top + px(40) + sunk,
             };
             let (fill, edge, ink) = if cap.down {
                 (TEAL, TEAL, WHITE)

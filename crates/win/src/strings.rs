@@ -94,6 +94,10 @@ pub enum Text {
     SaveChange,
     Delete,
     ConfirmDelete,
+    Cancel,
+    ConfirmClose,
+    CloseAnyway,
+    GoBack,
     ChooseRow,
     Unreadable,
     Changed,
@@ -131,7 +135,7 @@ pub enum Text {
 }
 
 #[cfg(test)]
-const TEXTS: [Text; 44] = [
+const TEXTS: [Text; 48] = [
     Text::YouType,
     Text::YouGet,
     Text::Name,
@@ -142,6 +146,10 @@ const TEXTS: [Text; 44] = [
     Text::SaveChange,
     Text::Delete,
     Text::ConfirmDelete,
+    Text::Cancel,
+    Text::ConfirmClose,
+    Text::CloseAnyway,
+    Text::GoBack,
     Text::ChooseRow,
     Text::Unreadable,
     Text::Changed,
@@ -190,6 +198,13 @@ pub fn say(text: Text, lang: Lang) -> &'static str {
         Text::SaveChange => ("احفظ التعديل", "Save change"),
         Text::Delete => ("احذف", "Delete"),
         Text::ConfirmDelete => ("أتحذف هذا الاختصار؟", "Delete this shortcut?"),
+        Text::Cancel => ("إلغاء", "Cancel"),
+        Text::ConfirmClose => (
+            "كتبت اختصارًا ولم تحفظه. أتغلق النافذة؟",
+            "A shortcut you typed is not saved. Close the window?",
+        ),
+        Text::CloseAnyway => ("أغلق دون حفظ", "Close without saving"),
+        Text::GoBack => ("ارجع", "Go back"),
         Text::ChooseRow => ("اختر سطرًا من الجدول أولًا.", "Choose a row first."),
         Text::Unreadable => (
             "تعذّرت قراءة shortcuts.txt، فلن نغيّره.",
@@ -374,12 +389,44 @@ fn gestures(options: &Options, lang: Lang) -> (String, String) {
     (fix, select)
 }
 
-/// Above the box to try things in.
-pub fn try_label(options: &Options, lang: Lang) -> String {
-    let (fix, _) = gestures(options, lang);
-    match lang {
-        Lang::Arabic => format!("جرّب هنا: اكتب lvpfh ثم {fix}"),
-        Lang::English => format!("Try here: type lvpfh, then {fix}"),
+/// Above the box to try things in: what to try for the `feature` the page is
+/// about. `shortcut` is one of the person's own, if they have any.
+pub fn try_label(
+    options: &Options,
+    feature: Feature,
+    shortcut: Option<&str>,
+    lang: Lang,
+) -> String {
+    let (fix, select) = gestures(options, lang);
+    let arabic = lang == Lang::Arabic;
+    match (feature, shortcut) {
+        (Feature::Selection, _) if arabic => {
+            format!("جرّب هنا: اكتب lvpfh وحدّدها، ثم {select}")
+        }
+        (Feature::Selection, _) => format!("Try here: type lvpfh, select it, then {select}"),
+        // The mark keeps "=d" from showing as "d=" in Arabic.
+        (Feature::Shortcuts, Some(name)) if arabic => {
+            format!("جرّب هنا: اكتب \u{200E}={name} ثم مسافة")
+        }
+        (Feature::Shortcuts, Some(name)) => format!("Try here: type ={name}, then Space"),
+        (Feature::Paste, _) => {
+            let keys = combination(options.paste.cycle);
+            if arabic {
+                format!("جرّب هنا: انسخ أي نص، ثم {keys}")
+            } else {
+                format!("Try here: copy some text, then {keys}")
+            }
+        }
+        (Feature::Pause, _) => {
+            let keys = combination(options.pause);
+            if arabic {
+                format!("جرّب هنا: {keys} للإيقاف، ثم مرة أخرى للاستئناف")
+            } else {
+                format!("Try here: {keys} to pause, and again to resume")
+            }
+        }
+        _ if arabic => format!("جرّب هنا: اكتب lvpfh ثم {fix}"),
+        _ => format!("Try here: type lvpfh, then {fix}"),
     }
 }
 
@@ -656,13 +703,30 @@ mod tests {
     fn the_try_box_names_the_gesture_in_use() {
         let (f5, _) = parse_settings("trigger = f5");
         for lang in [Lang::Arabic, Lang::English] {
-            let usual = try_label(&Options::default(), lang);
+            let usual = try_label(&Options::default(), Feature::FixWord, None, lang);
             assert!(
                 usual.contains("lvpfh") && usual.contains("Shift"),
                 "{usual}"
             );
-            let other = try_label(&f5.options, lang);
+            let other = try_label(&f5.options, Feature::FixWord, None, lang);
             assert!(other.contains("F5") && !other.contains("Shift"), "{other}");
+        }
+    }
+
+    #[test]
+    fn the_try_box_asks_for_what_the_page_is_about() {
+        let options = Options::default();
+        for lang in [Lang::Arabic, Lang::English] {
+            let says = |feature| try_label(&options, feature, Some("d"), lang);
+            assert!(says(Feature::Shortcuts).contains("=d"));
+            assert!(says(Feature::Paste).contains("Ctrl + Alt + V"));
+            assert!(says(Feature::Pause).contains(&combination(options.pause)));
+            assert_ne!(says(Feature::Selection), says(Feature::FixWord));
+            // Nothing to name: the usual line rather than a broken one.
+            assert_eq!(
+                try_label(&options, Feature::Shortcuts, None, lang),
+                says(Feature::FixWord)
+            );
         }
     }
 
