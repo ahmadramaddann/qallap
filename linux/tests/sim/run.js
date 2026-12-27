@@ -1,5 +1,6 @@
 // Fast tests of hook.js with the real core, no GNOME session needed:
 //   gjs -m linux/tests/sim/run.js [CASE...]
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import System from 'system';
 
@@ -13,7 +14,9 @@ const wasm = `${target}/wasm32-unknown-unknown/release/qallap_wasm.wasm`;
 // hook.js and extension.js as they are, but for what they import from GNOME.
 const staging = GLib.dir_make_tmp('qallap-sim-XXXXXX');
 const read = path => new TextDecoder().decode(GLib.file_get_contents(path)[1]);
-for (const name of ['core.js', 'hook.js', 'extension.js', 'shortcuts.js']) {
+const modules = ['core.js', 'hook.js', 'extension.js', 'shortcuts.js', 'layouts.js',
+    'prefs-core.js', 'prefs-files.js'];
+for (const name of modules) {
     let source = read(`${root}/linux/extension/${name}`);
     if (name === 'hook.js' || name === 'extension.js') {
         source = source.replace(
@@ -41,11 +44,15 @@ globalThis.stubs = Object.fromEntries(['Clutter', 'GLib', 'St', 'InjectionManage
     .map(name => [name, lazy(name)]));
 globalThis.stubs.Extension = class {
     path = staging;
+    metadata = {'version-name': '9.9.9'};
+    openPreferences() {
+        world.opened = (world.opened ?? 0) + 1;
+    }
 };
 
 class Icon {
-    constructor(onPause, onRestart) {
-        Object.assign(this, {onPause, onRestart});
+    constructor(asked) {
+        Object.assign(this, asked);
         world.icon = this;
     }
     showLayout() {}
@@ -67,6 +74,8 @@ newWorld();
 const {Core} = await import(`file://${staging}/core.js`);
 const {Hook} = await import(`file://${staging}/hook.js`);
 const {default: Qallap} = await import(`file://${staging}/extension.js`);
+// Never the files of whoever runs the tests.
+Qallap.prototype.readConfig = name => world.config?.[name] ?? null;
 
 let hook = null;
 /** The shortcuts file the hook is given, and how often it asked. */
@@ -516,6 +525,82 @@ const cases = {
         GLib.rmdir(at('folder'));
     },
 
+    // LIN-14
+    async pairs_the_first_english_and_arabic_layouts() {
+        for (const [ids, pair] of [
+            [['us', 'ara'], 'us,ara'],
+            [['eg', 'us+intl'], 'us+intl,eg'],
+            [['fr', 'ara+digits', 'us+dvorak', 'gb+extd', 'us', 'ara'], 'gb+extd,ara+digits'],
+            [['us+dvorak', 'ara'], null],
+            [['us', 'ara+mac'], null],
+        ]) {
+            newWorld();
+            world.sources.inputSources = ids.map(id => ({type: 'xkb', id}));
+            const extension = new Qallap();
+            let made = null;
+            extension.newCore = (a, b) => {
+                made = `${a},${b}`;
+                return new Core(wasm, a, b);
+            };
+            extension.enable();
+            equal(made, pair, `the pair of ${ids}`);
+            equal(world.icon.stopped, pair ? null : 'layouts', `stopped with ${ids}`);
+            extension.disable();
+        }
+    },
+    async every_accepted_layout_has_a_table() {
+        const {ARABIC, ENGLISH} = await import(`file://${staging}/layouts.js`);
+        for (const id of Object.keys(ENGLISH))
+            new Core(wasm, id, 'ara');
+        for (const id of Object.keys(ARABIC))
+            new Core(wasm, 'us', id);
+    },
+
+    async window_opens_once_after_each_update() {
+        for (const [seen, times] of [[null, 1], ['9.9.8', 1], ['9.9.9', 0]]) {
+            newWorld();
+            world.config = {welcomed: seen};
+            const extension = new Qallap();
+            extension.newCore = (a, b) => new Core(wasm, a, b);
+            extension.enable();
+            // Locked before GNOME got round to it, then unlocked.
+            extension.disable();
+            extension.enable();
+            await world.run(5000);
+            extension.disable();
+            extension.enable();
+            await world.run(5000);
+            equal(world.opened ?? 0, times, `times opened after ${seen}`);
+            extension.disable();
+        }
+    },
+    async starts_paused_when_asked_to_once_per_login() {
+        newWorld();
+        world.config = {'settings.ini': 'start-paused = yes\n'};
+        const extension = new Qallap();
+        extension.newCore = (a, b) => new Core(wasm, a, b);
+        extension.enable();
+        equal(world.icon.paused, true, 'paused');
+        world.icon.onPause();
+        equal(world.icon.paused, false, 'resumed');
+        extension.disable();
+        extension.enable();
+        equal(world.icon.paused, false, 'after off and on');
+        extension.disable();
+    },
+
+    async window_keeps_what_it_does_not_change() {
+        // On its own, with a folder of its own for the files.
+        const config = GLib.dir_make_tmp('qallap-files-XXXXXX');
+        const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDOUT_PIPE});
+        launcher.setenv('XDG_CONFIG_HOME', config, true);
+        const process = launcher.spawnv(['gjs', '-m', `${root}/linux/tests/sim/files.js`,
+            staging, wasm]);
+        const [, output] = process.communicate_utf8(null, null);
+        GLib.spawn_sync(null, ['rm', '-r', config], null, GLib.SpawnFlags.SEARCH_PATH, null);
+        equal(output.trim(), 'ok', 'the files');
+    },
+
     // LIN-5
     async pause_survives_off_and_on() {
         newWorld();
@@ -574,7 +659,7 @@ for (const name of wanted) {
         print(`FAIL  ${name}: ${error.message}`);
     }
 }
-for (const name of ['core.js', 'hook.js', 'extension.js', 'shortcuts.js', 'icon-stub.js'])
+for (const name of [...modules, 'icon-stub.js'])
     GLib.unlink(`${staging}/${name}`);
 GLib.rmdir(staging);
 print(`${wanted.length - failed} of ${wanted.length} passed`);

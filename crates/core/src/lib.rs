@@ -11,6 +11,8 @@ pub mod keys;
 pub mod memory;
 pub mod session;
 pub mod settings;
+pub mod share;
 pub mod shortcuts;
 pub mod shortcuts_doc;
+pub mod suggestions;
 pub mod table;

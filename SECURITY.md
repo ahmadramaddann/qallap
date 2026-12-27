@@ -22,3 +22,6 @@ Never include real typed text, passwords or personal data in a report.
 - On Ubuntu nothing is copied. A selection is read from what the program reports or,
   where it reports none, from the primary selection (what a middle click pastes), and
   only when you ask for a fix. It is not kept.
+- On Ubuntu the part inside GNOME Shell reads Qallap's files and writes none. The
+  window, a separate process, writes only `shortcuts.txt`, `settings.ini` and
+  `welcomed` in `~/.config/qallap`. Nothing typed in its try box is saved.

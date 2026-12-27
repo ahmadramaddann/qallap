@@ -2,7 +2,9 @@
 // job is described in crates/wasm/src/door.rs.
 import GLib from 'gi://GLib';
 
-const LAYOUTS = {us: 1, gb: 2, ara: 3};
+import {ARABIC, ENGLISH} from './layouts.js';
+
+const LAYOUTS = {...ENGLISH, ...ARABIC};
 
 /** The number core knows a layout by, or 0. */
 export function layoutNumber(id) {
@@ -72,6 +74,14 @@ export class Core {
         const at = this._wasm.qallap_text(bytes.length);
         // A new view each time: the memory moves when it grows.
         new Uint8Array(this._wasm.memory.buffer, at, bytes.length).set(bytes);
+    }
+
+    /** The language and whether to wait until resumed, from the settings. */
+    settings(file) {
+        this._give(file);
+        const length = this._wasm.qallap_settings();
+        const said = new Uint8Array(this._wasm.memory.buffer, this._wasm.qallap_said(), length);
+        return JSON.parse(this._decoder.decode(said));
     }
 
     releaseAll() {

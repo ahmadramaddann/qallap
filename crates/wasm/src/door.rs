@@ -406,6 +406,22 @@ mod tests {
     }
 
     #[test]
+    fn a_variant_types_what_its_own_keys_type() {
+        // The numbers of `linux/extension/layouts.js`.
+        const INTL: u32 = 5;
+        const HINDI: u32 = 15;
+        assert_eq!(typed(HINDI, 0x02, false), "١");
+        assert_eq!(typed(HINDI, 0x23, false), "ا");
+        // `'` waits for the next letter there, so the word is left alone.
+        let table = tables::table(INTL).unwrap();
+        let quote = Stroke {
+            scan: 0x28,
+            ..Stroke::default()
+        };
+        assert_eq!(table.get(quote), KeyOut::Dead);
+    }
+
+    #[test]
     fn a_selection_is_asked_for_and_answered_while_ctrl_is_held() {
         const CTRL: u32 = 29;
         const C: u32 = 46;
@@ -543,7 +559,7 @@ mod tests {
     #[test]
     fn unknown_pairs_are_refused() {
         assert!(Door::new(1, 1).is_none());
-        assert!(Door::new(1, 9).is_none());
+        assert!(Door::new(1, 99).is_none());
     }
 
     const TIME: LocalTime = LocalTime {

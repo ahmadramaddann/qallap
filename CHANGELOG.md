@@ -2,6 +2,19 @@
 
 All notable changes to Qallab are listed here.
 
+## [0.9.0] - pre-release
+
+- **Ubuntu:** a window like the Windows one, in Arabic or English: your
+  shortcuts in a table, ready-made ones to pick, "How to use" with a box to try
+  things in, and About. It opens from the top-bar icon, and by itself after
+  installing.
+- **Ubuntu:** "Start with the computer"; unticked, Qallap starts paused.
+- **Ubuntu:** works with Arabic (Egypt, Iraq, Syria, Morocco, Eastern digits,
+  AZERTY) and with the US and UK variants whose letters are in the usual places,
+  such as US international. Before, it did nothing for their users.
+- **Ubuntu:** the icon's menu opens Keyboard Settings when a layout is missing,
+  and has "About Qallap".
+
 ## [0.8.0] - pre-release
 
 - A word broken in the middle, by a keypad key or half a minute's pause, is

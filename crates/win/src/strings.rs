@@ -285,30 +285,7 @@ pub fn say(text: Text, lang: Lang) -> &'static str {
 
 /// Why a shortcut was not added or changed.
 pub fn refusal(why: &Refusal, lang: Lang) -> String {
-    let arabic = lang == Lang::Arabic;
-    let pick = |ar: &str, en: &str| if arabic { ar } else { en }.to_owned();
-    match why {
-        Refusal::EmptyName => pick("اكتب الاختصار.", "Type the shortcut."),
-        Refusal::BadName(name) if arabic => {
-            format!("«{name}»: الاختصار بلا مسافات ولا = ولا يبدأ بـ #.")
-        }
-        Refusal::BadName(name) => format!("\"{name}\": no spaces or =, and no # at the start."),
-        Refusal::Untypeable(name) if arabic => {
-            format!("«{name}» لا تكتبه لوحة المفاتيح: استعمل حروف لغة واحدة.")
-        }
-        Refusal::Untypeable(name) => {
-            format!("\"{name}\" cannot be typed: use the letters of one language.")
-        }
-        Refusal::Taken(name) if arabic => format!("«{name}» مستعمل في اختصار آخر."),
-        Refusal::Taken(name) => format!("\"{name}\" is already used by another shortcut."),
-        Refusal::EmptyText => pick("اكتب النص الذي يظهر.", "Give the text that should appear."),
-        Refusal::LineBreak => pick("النص سطر واحد.", "The text must be one line."),
-        Refusal::TooLong => pick(
-            "النص أطول من 1000 حرف.",
-            "The text is over 1000 characters.",
-        ),
-        Refusal::NoSuchLine => pick("لم يعد هذا السطر موجودًا.", "That row is no longer there."),
-    }
+    why.message(lang == Lang::Arabic)
 }
 
 /// The name printed on a key, by its scan code.
@@ -599,55 +576,12 @@ pub fn tooltip(
     text
 }
 
+pub use qallap_core::share::MAIL;
+
 /// The message to send friends, ready to paste into any chat.
 pub fn share_message(lang: Lang) -> String {
-    let version = env!("CARGO_PKG_VERSION");
-    let repository = env!("CARGO_PKG_REPOSITORY");
-    let download = format!("{repository}/releases/download/v{version}/qallap-{version}");
-    let windows = format!("{download}-setup.exe");
-    let ubuntu = format!("{download}-gnome.zip");
-    let how = format!("{repository}#readme");
-    let lines: &[&str] = match lang {
-        Lang::Arabic => &[
-            "السلام عليكم 🌿",
-            "أنصحك تجرّب برنامج «قلّاب» 😄",
-            "يصحّح لك الكتابة باللغة الخطأ: كتبتَ بالعربية والمفاتيح على الإنجليزية؟ \
-             اضغط Shift مرتين، فتصير الكتابة صحيحة ✨",
-            "مجاني ورائع جدًا!",
-            "",
-            "حمّله على ويندوز:",
-            &windows,
-            "",
-            "أو على لينكس (أوبونتو 26.04):",
-            &ubuntu,
-            "وطريقة تثبيته هنا:",
-            &how,
-            "",
-            "وإن حذّرك ويندوز فلأنه نسخة تجريبية غير موقّعة بعد 🙂",
-        ],
-        Lang::English => &[
-            "Hi there 🌿",
-            "You should try Qallap 😄",
-            "It fixes typing in the wrong language: typed Arabic with the keyboard on \
-             English? Tap Shift twice and it comes out right ✨",
-            "It's free, and really good!",
-            "",
-            "Get it for Windows:",
-            &windows,
-            "",
-            "Or for Linux (Ubuntu 26.04):",
-            &ubuntu,
-            "How to install it:",
-            &how,
-            "",
-            "If Windows warns you, it's because this beta isn't signed yet 🙂",
-        ],
-    };
-    lines.join("\r\n")
+    qallap_core::share::message(lang == Lang::Arabic)
 }
-
-/// Where to write to about the program.
-pub const MAIL: &str = "qallap.app@gmail.com";
 
 pub fn about(lang: Lang) -> String {
     let slogans = format!("{SLOGAN_ARABIC}\u{200F}\n{SLOGAN_ENGLISH}\u{200E}");

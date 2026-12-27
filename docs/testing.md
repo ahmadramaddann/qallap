@@ -48,6 +48,12 @@ Then by hand on the real desktop, with `gswitch` stopped and made-up text. Type
 | Double Shift at once after a shortcut: what was typed comes back (same four) | |
 | A `gswitch` shortcuts file copied to `~/.config/qallap/shortcuts.txt` works at once | |
 | The icon shows ق / Q and dims when paused; its menu reads well in Arabic | |
+| After installing, the window opens on "How to use" once; the try box converts | |
+| Window: add, change, delete a shortcut; it works at once when typed | |
+| Window: type in a box, close: it asks; "Go back" keeps what was typed | |
+| Window in both languages by keyboard only; a screen reader hears "Saved." | |
+| Untick "Start with the computer", log out and in: paused until resumed | |
+| With Arabic (Egypt) or English (US, intl.): a fix works | |
 | Holding a key, and typing fast for a minute: nothing lost or doubled | |
 
 ## Manual, before each release

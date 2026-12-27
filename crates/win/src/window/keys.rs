@@ -5,8 +5,8 @@ use qallap_core::gesture::{Trigger, selection_keys};
 use qallap_core::keys::Modifier;
 use qallap_core::settings::{parse_settings, trigger_name};
 
-use crate::paths::set_setting;
 use crate::strings::{Lang, Text, combination, key_name, say};
+use qallap_core::settings::set_setting;
 
 /// Which gesture a list is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
