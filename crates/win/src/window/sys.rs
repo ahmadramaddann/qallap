@@ -55,7 +55,6 @@ use windows::core::{BOOL, HSTRING, PCWSTR, PWSTR, w};
 
 use super::canvas::{self, Picture};
 use super::keys::{self, Choice, Which};
-use super::suggest;
 use super::{HEIGHT, WIDTH, a11y, ask, fit, unsaved};
 use super::{Tab, animates, keeps_a_name, rows, scale};
 use crate::help::{self, Feature, scene};
@@ -63,6 +62,7 @@ use crate::sticky::{self, Offer};
 use crate::strings::{self, Lang, Text};
 use crate::worker::local_time;
 use crate::{paths, util};
+use qallap_core::suggestions;
 
 const CLASS: PCWSTR = w!("QallapWindow");
 /// `ICON_ID` in `res.rs`.
@@ -1386,11 +1386,11 @@ fn suggest_menu(window: HWND) {
     // the menu destroys its submenus.
     let chosen = unsafe {
         let Ok(menu) = CreatePopupMenu() else { return };
-        for group in &suggest::GROUPS {
+        for group in &suggestions::GROUPS {
             let Ok(sub) = CreatePopupMenu() else { continue };
             for &(name, text) in group.items {
                 items.push((name, text));
-                let flags = if suggest::free(&loaded, name, text) {
+                let flags = if suggestions::free(&loaded, name, text) {
                     MF_STRING
                 } else {
                     MF_STRING | MF_CHECKED | MF_GRAYED
@@ -1400,7 +1400,7 @@ fn suggest_menu(window: HWND) {
                 let line = HSTRING::from(format!("{text}\t{mark}={name}"));
                 let _ = AppendMenuW(sub, flags, items.len(), &line);
             }
-            let title = HSTRING::from(group.title(lang));
+            let title = HSTRING::from(group.title(lang == Lang::Arabic));
             let _ = AppendMenuW(menu, MF_POPUP, sub.0 as usize, &title);
         }
         let mut at = RECT::default();

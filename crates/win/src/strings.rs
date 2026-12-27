@@ -285,30 +285,7 @@ pub fn say(text: Text, lang: Lang) -> &'static str {
 
 /// Why a shortcut was not added or changed.
 pub fn refusal(why: &Refusal, lang: Lang) -> String {
-    let arabic = lang == Lang::Arabic;
-    let pick = |ar: &str, en: &str| if arabic { ar } else { en }.to_owned();
-    match why {
-        Refusal::EmptyName => pick("اكتب الاختصار.", "Type the shortcut."),
-        Refusal::BadName(name) if arabic => {
-            format!("«{name}»: الاختصار بلا مسافات ولا = ولا يبدأ بـ #.")
-        }
-        Refusal::BadName(name) => format!("\"{name}\": no spaces or =, and no # at the start."),
-        Refusal::Untypeable(name) if arabic => {
-            format!("«{name}» لا تكتبه لوحة المفاتيح: استعمل حروف لغة واحدة.")
-        }
-        Refusal::Untypeable(name) => {
-            format!("\"{name}\" cannot be typed: use the letters of one language.")
-        }
-        Refusal::Taken(name) if arabic => format!("«{name}» مستعمل في اختصار آخر."),
-        Refusal::Taken(name) => format!("\"{name}\" is already used by another shortcut."),
-        Refusal::EmptyText => pick("اكتب النص الذي يظهر.", "Give the text that should appear."),
-        Refusal::LineBreak => pick("النص سطر واحد.", "The text must be one line."),
-        Refusal::TooLong => pick(
-            "النص أطول من 1000 حرف.",
-            "The text is over 1000 characters.",
-        ),
-        Refusal::NoSuchLine => pick("لم يعد هذا السطر موجودًا.", "That row is no longer there."),
-    }
+    why.message(lang == Lang::Arabic)
 }
 
 /// The name printed on a key, by its scan code.

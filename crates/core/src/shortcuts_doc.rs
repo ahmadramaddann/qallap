@@ -28,6 +28,35 @@ pub enum Refusal {
     NoSuchLine,
 }
 
+impl Refusal {
+    /// What to tell the person.
+    pub fn message(&self, arabic: bool) -> String {
+        let pick = |ar: &str, en: &str| if arabic { ar } else { en }.to_owned();
+        match self {
+            Refusal::EmptyName => pick("اكتب الاختصار.", "Type the shortcut."),
+            Refusal::BadName(name) if arabic => {
+                format!("«{name}»: الاختصار بلا مسافات ولا = ولا يبدأ بـ #.")
+            }
+            Refusal::BadName(name) => format!("\"{name}\": no spaces or =, and no # at the start."),
+            Refusal::Untypeable(name) if arabic => {
+                format!("«{name}» لا تكتبه لوحة المفاتيح: استعمل حروف لغة واحدة.")
+            }
+            Refusal::Untypeable(name) => {
+                format!("\"{name}\" cannot be typed: use the letters of one language.")
+            }
+            Refusal::Taken(name) if arabic => format!("«{name}» مستعمل في اختصار آخر."),
+            Refusal::Taken(name) => format!("\"{name}\" is already used by another shortcut."),
+            Refusal::EmptyText => pick("اكتب النص الذي يظهر.", "Give the text that should appear."),
+            Refusal::LineBreak => pick("النص سطر واحد.", "The text must be one line."),
+            Refusal::TooLong => pick(
+                "النص أطول من 1000 حرف.",
+                "The text is over 1000 characters.",
+            ),
+            Refusal::NoSuchLine => pick("لم يعد هذا السطر موجودًا.", "That row is no longer there."),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct ShortcutsDoc {
     bom: bool,

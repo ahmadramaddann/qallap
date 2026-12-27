@@ -1,9 +1,7 @@
 //! Ready shortcuts to pick from. They are fixed lists: nothing typed is looked
 //! at to choose them.
 
-use qallap_core::shortcuts_doc::ShortcutsDoc;
-
-use crate::strings::Lang;
+use crate::shortcuts_doc::ShortcutsDoc;
 
 pub struct Group {
     arabic: &'static str,
@@ -13,11 +11,8 @@ pub struct Group {
 }
 
 impl Group {
-    pub fn title(&self, lang: Lang) -> &'static str {
-        match lang {
-            Lang::Arabic => self.arabic,
-            Lang::English => self.english,
-        }
+    pub fn title(&self, arabic: bool) -> &'static str {
+        if arabic { self.arabic } else { self.english }
     }
 }
 

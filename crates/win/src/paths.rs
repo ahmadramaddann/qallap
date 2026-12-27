@@ -4,7 +4,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
-use qallap_core::settings::{Settings, parse_settings};
+use qallap_core::settings::{Settings, parse_settings, set_setting};
 
 use crate::strings::Lang;
 
@@ -86,39 +86,6 @@ pub fn set_language(text: &str, lang: Lang) -> String {
         Lang::English => "en",
     };
     set_setting(text, "language", value)
-}
-
-/// The settings text with `key` set to `value`, everything else as it was.
-pub fn set_setting(text: &str, key: &str, value: &str) -> String {
-    let line = format!("{key} = {value}");
-    let wanted = key;
-    let ending = if text.contains("\r\n") { "\r\n" } else { "\n" };
-    let mut found = false;
-    let mut new: String = text
-        .split_inclusive('\n')
-        .map(|old| {
-            let body = old.trim_end_matches(['\r', '\n']);
-            let sets_it = body.split_once('=').is_some_and(|(key, _)| {
-                key.trim_start_matches('\u{feff}')
-                    .trim()
-                    .eq_ignore_ascii_case(wanted)
-            });
-            if sets_it {
-                found = true;
-                format!("{line}{}", &old[body.len()..])
-            } else {
-                old.to_owned()
-            }
-        })
-        .collect();
-    if !found {
-        if !new.is_empty() && !new.ends_with('\n') {
-            new.push_str(ending);
-        }
-        new.push_str(&line);
-        new.push_str(ending);
-    }
-    new
 }
 
 /// The folder's name before 0.2.0.

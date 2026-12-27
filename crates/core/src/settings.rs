@@ -22,6 +22,41 @@ pub struct Settings {
     /// Program file names to leave alone.
     pub ignore: Vec<String>,
     pub language: Language,
+    /// On Ubuntu, "start with the computer" unticked: it loads but waits.
+    pub start_paused: bool,
+}
+
+/// The settings text with `key` set to `value`, everything else as it was.
+pub fn set_setting(text: &str, key: &str, value: &str) -> String {
+    let line = format!("{key} = {value}");
+    let wanted = key;
+    let ending = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut found = false;
+    let mut new: String = text
+        .split_inclusive('\n')
+        .map(|old| {
+            let body = old.trim_end_matches(['\r', '\n']);
+            let sets_it = body.split_once('=').is_some_and(|(key, _)| {
+                key.trim_start_matches('\u{feff}')
+                    .trim()
+                    .eq_ignore_ascii_case(wanted)
+            });
+            if sets_it {
+                found = true;
+                format!("{line}{}", &old[body.len()..])
+            } else {
+                old.to_owned()
+            }
+        })
+        .collect();
+    if !found {
+        if !new.is_empty() && !new.ends_with('\n') {
+            new.push_str(ending);
+        }
+        new.push_str(&line);
+        new.push_str(ending);
+    }
+    new
 }
 
 /// Reads a settings file. Returns the settings and the numbers (from 1) of the
@@ -70,6 +105,13 @@ fn apply(settings: &mut Settings, line: &str) -> Option<()> {
         }
         "layouts" => settings.layouts = Some(layouts(value)?),
         "ignore" => return ignore(&mut settings.ignore, value),
+        "start-paused" => {
+            settings.start_paused = match lower.as_str() {
+                "yes" => true,
+                "no" => false,
+                _ => return None,
+            }
+        }
         "language" => {
             settings.language = match lower.as_str() {
                 "auto" => Language::Auto,
