@@ -7,13 +7,16 @@ import St from 'gi://St';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
+import {ARABIC, ENGLISH} from './layouts.js';
+
 // Arabic, then English.
 const TEXT = {
     pause: ['إيقاف مؤقت', 'Pause'],
     layouts: [
-        'يعمل قلّاب مع العربية والإنجليزية (الأمريكية أو البريطانية) فقط. أضفهما من إعدادات لوحة المفاتيح.',
-        'Qallap needs Arabic and English (US or UK). Add them in Keyboard settings.',
+        'يحتاج قلّاب إلى العربية والإنجليزية (الأمريكية أو البريطانية) بمواضع الحروف المعتادة.',
+        'Qallap needs Arabic and English (US or UK) with the usual letter places.',
     ],
+    keyboard: ['إعدادات لوحة المفاتيح', 'Keyboard Settings'],
     error: [
         'توقف قلّاب بسبب خطأ.',
         'Qallap stopped after an error.',
@@ -49,6 +52,10 @@ class QallapIcon extends PanelMenu.Button {
         this._status.visible = false;
         this.menu.addMenuItem(this._status);
 
+        this._keyboard = this.menu.addSettingsAction(text('keyboard'),
+            'gnome-keyboard-panel.desktop');
+        this._keyboard.visible = false;
+
         this._restart = new PopupMenu.PopupMenuItem(text('restart'));
         this._restart.visible = false;
         this._restart.connect('activate', () => onRestart());
@@ -57,9 +64,9 @@ class QallapIcon extends PanelMenu.Button {
 
     /** The language being typed; any other layout leaves the letter as it is. */
     showLayout(id) {
-        if (id === 'ara')
+        if (Object.hasOwn(ARABIC, id ?? ''))
             this._letter.text = 'ق';
-        else if (id === 'us' || id === 'gb')
+        else if (Object.hasOwn(ENGLISH, id ?? ''))
             this._letter.text = 'Q';
     }
 
@@ -71,6 +78,7 @@ class QallapIcon extends PanelMenu.Button {
         this._switch.visible = !stopped;
         this._status.visible = !!stopped;
         this._status.label.text = stopped ? text(stopped) : '';
+        this._keyboard.visible = stopped === 'layouts';
         this._restart.visible = stopped === 'error';
     }
 });

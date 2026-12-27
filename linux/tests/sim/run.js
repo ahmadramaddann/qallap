@@ -13,7 +13,8 @@ const wasm = `${target}/wasm32-unknown-unknown/release/qallap_wasm.wasm`;
 // hook.js and extension.js as they are, but for what they import from GNOME.
 const staging = GLib.dir_make_tmp('qallap-sim-XXXXXX');
 const read = path => new TextDecoder().decode(GLib.file_get_contents(path)[1]);
-for (const name of ['core.js', 'hook.js', 'extension.js', 'shortcuts.js']) {
+const modules = ['core.js', 'hook.js', 'extension.js', 'shortcuts.js', 'layouts.js'];
+for (const name of modules) {
     let source = read(`${root}/linux/extension/${name}`);
     if (name === 'hook.js' || name === 'extension.js') {
         source = source.replace(
@@ -516,6 +517,37 @@ const cases = {
         GLib.rmdir(at('folder'));
     },
 
+    // LIN-14
+    async pairs_the_first_english_and_arabic_layouts() {
+        for (const [ids, pair] of [
+            [['us', 'ara'], 'us,ara'],
+            [['eg', 'us+intl'], 'us+intl,eg'],
+            [['fr', 'ara+digits', 'us+dvorak', 'gb+extd', 'us', 'ara'], 'gb+extd,ara+digits'],
+            [['us+dvorak', 'ara'], null],
+            [['us', 'ara+mac'], null],
+        ]) {
+            newWorld();
+            world.sources.inputSources = ids.map(id => ({type: 'xkb', id}));
+            const extension = new Qallap();
+            let made = null;
+            extension.newCore = (a, b) => {
+                made = `${a},${b}`;
+                return new Core(wasm, a, b);
+            };
+            extension.enable();
+            equal(made, pair, `the pair of ${ids}`);
+            equal(world.icon.stopped, pair ? null : 'layouts', `stopped with ${ids}`);
+            extension.disable();
+        }
+    },
+    async every_accepted_layout_has_a_table() {
+        const {ARABIC, ENGLISH} = await import(`file://${staging}/layouts.js`);
+        for (const id of Object.keys(ENGLISH))
+            new Core(wasm, id, 'ara');
+        for (const id of Object.keys(ARABIC))
+            new Core(wasm, 'us', id);
+    },
+
     // LIN-5
     async pause_survives_off_and_on() {
         newWorld();
@@ -574,7 +606,7 @@ for (const name of wanted) {
         print(`FAIL  ${name}: ${error.message}`);
     }
 }
-for (const name of ['core.js', 'hook.js', 'extension.js', 'shortcuts.js', 'icon-stub.js'])
+for (const name of [...modules, 'icon-stub.js'])
     GLib.unlink(`${staging}/${name}`);
 GLib.rmdir(staging);
 print(`${wanted.length - failed} of ${wanted.length} passed`);

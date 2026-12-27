@@ -5,6 +5,7 @@ import {getInputSourceManager} from 'resource:///org/gnome/shell/ui/status/keybo
 import {Core} from './core.js';
 import {Hook} from './hook.js';
 import {Icon} from './icon.js';
+import {ARABIC, ENGLISH} from './layouts.js';
 import {lookUp} from './shortcuts.js';
 
 export default class Qallap extends Extension {
@@ -57,7 +58,7 @@ export default class Qallap extends Extension {
         this._icon.showState(this._paused, this._stopped);
     }
 
-    /** Runs with Arabic and the first English layout the user has. */
+    /** Runs with the first English and the first Arabic layout the user has. */
     _start() {
         if (this._stopped !== 'error')
             this._startWith(this._findPair());
@@ -67,23 +68,24 @@ export default class Qallap extends Extension {
     _findPair() {
         const ids = Object.values(this._sources.inputSources)
             .filter(source => source.type === 'xkb').map(source => source.id);
-        const latin = ids.find(id => id === 'us' || id === 'gb');
-        return latin && ids.includes('ara') ? latin : null;
+        const english = ids.find(id => Object.hasOwn(ENGLISH, id));
+        const arabic = ids.find(id => Object.hasOwn(ARABIC, id));
+        return english && arabic ? [english, arabic] : null;
     }
 
-    _startWith(latin) {
-        if (latin && latin === this._pair)
+    _startWith(pair) {
+        if (pair && pair.join() === this._pair)
             return;
         this._stop();
-        this._stopped = latin ? null : 'layouts';
-        if (!latin)
+        this._stopped = pair ? null : 'layouts';
+        if (!pair)
             return;
         if (!Hook.supported()) {
             this._stopped = 'unsupported';
             return;
         }
         try {
-            const hook = new Hook(this.newCore(latin, 'ara'), {
+            const hook = new Hook(this.newCore(...pair), {
                 lookUp,
                 onPaused: paused => {
                     this._paused = paused;
@@ -97,7 +99,7 @@ export default class Qallap extends Extension {
             });
             this._hook = hook;
             hook.enable();
-            this._pair = latin;
+            this._pair = pair.join();
             if (this._paused)
                 hook.togglePause();
         } catch (error) {

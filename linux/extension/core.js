@@ -2,7 +2,9 @@
 // job is described in crates/wasm/src/door.rs.
 import GLib from 'gi://GLib';
 
-const LAYOUTS = {us: 1, gb: 2, ara: 3};
+import {ARABIC, ENGLISH} from './layouts.js';
+
+const LAYOUTS = {...ENGLISH, ...ARABIC};
 
 /** The number core knows a layout by, or 0. */
 export function layoutNumber(id) {
