@@ -106,9 +106,18 @@ Firefox does not report text that Qallap typed, nor a report equal to the last o
 Undo there compares with the report from before, and waits for the full time.
 
 Any exception, from JavaScript or a trap in the WebAssembly, removes the hook and
-sends on the held keys. `linux/check-modules.sh` allows only a short list of modules.
-`crates/wasm/src/tables.rs` is written by `linux/gen_tables.py` from Ubuntu's keyboard
-data.
+sends on the held keys. `crates/wasm/src/tables.rs` and `linux/extension/layouts.js`
+are written by `linux/gen_tables.py` from Ubuntu's keyboard data.
+
+The window (`prefs.js` and `prefs-*.js`) runs in GNOME's preferences process, with its
+own instance of the WebAssembly; what it asks is in `crates/wasm/src/window.rs`.
+`linux/check-modules.sh` keeps the two sides apart: a short list of modules for each, no
+network and no other program for either, no writing from GNOME Shell, and writing
+from the window only in `prefs-files.js`.
+
+GNOME 50's preferences service takes a window for closed as soon as closing is asked
+for, even if the window then asks "are you sure", and ends its process two seconds
+later. `prefs.js` sets `SHELL_DBUS_PERSIST` while the window is open to stop that.
 
 ## Safety rules built into the code
 

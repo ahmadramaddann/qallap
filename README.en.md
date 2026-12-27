@@ -39,14 +39,14 @@ To check the file before you run it, see [Check the file](docs/technical.en.md#c
 
 ### On Ubuntu (a first stage, to try)
 
-It fixes the last word and the selection, and has shortcuts. Paste history and the window are not in it yet.
+It fixes the last word and the selection, has shortcuts, and a window to manage them and learn the gestures. Paste history and changing the keys are not in it yet.
 
 1. If you use `gswitch`, stop it first: the two cannot work together.
 2. Download [`qallap-0.8.0-gnome.zip`](https://github.com/ahmadramaddann/qallap/releases/download/v0.8.0/qallap-0.8.0-gnome.zip), then install it:<br>`gnome-extensions install --force qallap-0.8.0-gnome.zip`
 3. Log out and in once.
 4. Turn it on:<br>`gnome-extensions enable qallap@ahmadramaddann.github.io`
 
-Arabic and English (US or UK) must both be in your keyboard settings. To remove it, and for the rest, see [Ubuntu in detail](docs/technical.en.md#ubuntu-in-detail).
+Arabic and English (US or UK) must both be in your keyboard settings, in any variant whose letters are in the usual places (not Dvorak, Colemak or Arabic Macintosh). To remove it, and for the rest, see [Ubuntu in detail](docs/technical.en.md#ubuntu-in-detail).
 
 ## <picture><img src="docs/media/icons/usage.svg" alt="" width="26" height="26"></picture>&nbsp;First use
 
@@ -73,7 +73,7 @@ Save a long phrase once, then type `=shortcut` and press Space: Qallap types the
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/shortcut-en-night.gif"><img src="docs/media/shortcut-en.gif" alt="Illustration: typing =ty then Space, and Qallap types the full sentence" width="640"></picture></p>
 
 - **On Windows:** add, change and delete them in the window, on the **Shortcuts** tab: a table of what you type and what you get. You never type the `=` in the shortcut box. Put `{date}` or `{time}` in a text to get today's date or the time.
-- **On Ubuntu:** they live in a text file, explained in [Ubuntu in detail](docs/technical.en.md#ubuntu-in-detail).
+- **On Ubuntu:** as on Windows, from the Qallap icon in the top bar, then "Shortcuts and Help".
 
 ## <picture><img src="docs/media/icons/paste.svg" alt="" width="26" height="26"></picture>&nbsp;Paste recent copies
 

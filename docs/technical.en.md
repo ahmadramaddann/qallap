@@ -35,7 +35,9 @@ No networking library is imported (checked on every build), and the installer ad
 
 ## <picture><img src="media/icons/terminal.svg" alt="" width="26" height="26"></picture>&nbsp;Ubuntu in detail
 
-An extension for GNOME 50 on Ubuntu 26.04 (Wayland). The install steps are on the [Qallap page](../README.en.md#on-ubuntu-a-first-stage-to-try). It fixes the last word with a double Shift, puts it back, converts the selection with Ctrl + double Shift, pauses from its icon or with Ctrl + Shift + F12, and has shortcuts. Paste history and the window are not in it yet.
+An extension for GNOME 50 on Ubuntu 26.04 (Wayland). The install steps are on the [Qallap page](../README.en.md#on-ubuntu-a-first-stage-to-try). It fixes the last word with a double Shift, puts it back, converts the selection with Ctrl + double Shift, pauses from its icon or with Ctrl + Shift + F12, and has shortcuts with a window to manage them. Paste history and changing the keys are not in it yet.
+
+The window opens from the Qallap icon, then "Shortcuts and Help", and by itself after installing and after each update. It has "Start with the computer": unticked, Qallap starts paused after the next login.
 
 Your shortcuts are in `~/.config/qallap/shortcuts.txt`, one `shortcut = text` per line, as on Windows; a `gswitch` shortcuts file can be copied there. Changes count at once. With no file, the examples apply: `=سلام`, `=جزاك`, `=بسم`, `=d` and `=t`.
 
@@ -61,7 +63,10 @@ gnome-extensions uninstall qallap@ahmadramaddann.github.io
 - Ctrl + Shift + F12 works while the cursor is in a text field; elsewhere use the icon.
 - It does not work in old X11 programs. In LibreOffice a fix takes about half a second.
 - An extension is part of GNOME itself, so no firewall rule can be made for it alone.
-  Instead, its build fails if it uses the network or starts another program.
+  Instead, its build fails if it uses the network or starts another program, or if the
+  part inside GNOME writes any file. Only the window writes, and only three files in
+  `~/.config/qallap`: the shortcuts, `settings.ini` and `welcomed`.
+- The GitHub links on the About tab open your browser when you click them.
 
 ## <picture><img src="media/icons/limits.svg" alt="" width="26" height="26"></picture>&nbsp;All the limits
 
