@@ -1,4 +1,4 @@
-// Reads the user's shortcuts file for core to understand. Nothing is written.
+// Reads the user's files for core to understand. Nothing is written.
 import GLib from 'gi://GLib';
 
 const MAX_BYTES = 1024 * 1024;
@@ -26,9 +26,14 @@ export function readFile(path) {
     }
 }
 
+/** Where one of Qallap's files is. */
+export function configFile(name) {
+    return GLib.build_filenamev([GLib.get_user_config_dir(), 'qallap', name]);
+}
+
 /** What core asks for when `=name` may have been typed. */
 export function lookUp() {
-    const path = GLib.build_filenamev([GLib.get_user_config_dir(), 'qallap', 'shortcuts.txt']);
+    const path = configFile('shortcuts.txt');
     const now = GLib.DateTime.new_now_local();
     return {
         text: readFile(path),

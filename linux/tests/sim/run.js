@@ -42,11 +42,15 @@ globalThis.stubs = Object.fromEntries(['Clutter', 'GLib', 'St', 'InjectionManage
     .map(name => [name, lazy(name)]));
 globalThis.stubs.Extension = class {
     path = staging;
+    metadata = {'version-name': '9.9.9'};
+    openPreferences() {
+        world.opened = (world.opened ?? 0) + 1;
+    }
 };
 
 class Icon {
-    constructor(onPause, onRestart) {
-        Object.assign(this, {onPause, onRestart});
+    constructor(asked) {
+        Object.assign(this, asked);
         world.icon = this;
     }
     showLayout() {}
@@ -68,6 +72,8 @@ newWorld();
 const {Core} = await import(`file://${staging}/core.js`);
 const {Hook} = await import(`file://${staging}/hook.js`);
 const {default: Qallap} = await import(`file://${staging}/extension.js`);
+// Never the files of whoever runs the tests.
+Qallap.prototype.readConfig = name => world.config?.[name] ?? null;
 
 let hook = null;
 /** The shortcuts file the hook is given, and how often it asked. */
@@ -546,6 +552,39 @@ const cases = {
             new Core(wasm, id, 'ara');
         for (const id of Object.keys(ARABIC))
             new Core(wasm, 'us', id);
+    },
+
+    async window_opens_once_after_each_update() {
+        for (const [seen, times] of [[null, 1], ['9.9.8', 1], ['9.9.9', 0]]) {
+            newWorld();
+            world.config = {welcomed: seen};
+            const extension = new Qallap();
+            extension.newCore = (a, b) => new Core(wasm, a, b);
+            extension.enable();
+            // Locked before GNOME got round to it, then unlocked.
+            extension.disable();
+            extension.enable();
+            await world.run(5000);
+            extension.disable();
+            extension.enable();
+            await world.run(5000);
+            equal(world.opened ?? 0, times, `times opened after ${seen}`);
+            extension.disable();
+        }
+    },
+    async starts_paused_when_asked_to_once_per_login() {
+        newWorld();
+        world.config = {'settings.ini': 'start-paused = yes\n'};
+        const extension = new Qallap();
+        extension.newCore = (a, b) => new Core(wasm, a, b);
+        extension.enable();
+        equal(world.icon.paused, true, 'paused');
+        world.icon.onPause();
+        equal(world.icon.paused, false, 'resumed');
+        extension.disable();
+        extension.enable();
+        equal(world.icon.paused, false, 'after off and on');
+        extension.disable();
     },
 
     // LIN-5

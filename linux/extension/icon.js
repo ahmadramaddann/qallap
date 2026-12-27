@@ -22,11 +22,17 @@ const TEXT = {
         'Qallap stopped after an error.',
     ],
     restart: ['أعد التشغيل', 'Restart'],
+    window: ['اختصاراتي والشرح', 'Shortcuts and Help'],
+    about: ['حول قلّاب', 'About Qallap'],
+    licence: ['برنامج حر برخصة MIT، لا يتصل بأي شبكة', 'Free, MIT licence. Uses no network.'],
+    copyMail: ['انسخ بريد التواصل', 'Copy the contact address'],
     unsupported: [
         'هذا الإصدار من GNOME غير مدعوم.',
         'This version of GNOME is not supported.',
     ],
 };
+
+const MAIL = 'qallap.app@gmail.com';
 
 function text(name) {
     return TEXT[name][GLib.get_language_names()[0].startsWith('ar') ? 0 : 1];
@@ -34,7 +40,7 @@ function text(name) {
 
 export const Icon = GObject.registerClass(
 class QallapIcon extends PanelMenu.Button {
-    _init(onPause, onRestart) {
+    _init({onPause, onRestart, onOpen, version}) {
         super._init(0.5, 'Qallap');
         this._letter = new St.Label({text: 'Q', y_align: Clutter.ActorAlign.CENTER});
         this.add_child(this._letter);
@@ -60,6 +66,18 @@ class QallapIcon extends PanelMenu.Button {
         this._restart.visible = false;
         this._restart.connect('activate', () => onRestart());
         this.menu.addMenuItem(this._restart);
+
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this.menu.addAction(text('window'), () => onOpen());
+
+        // Here rather than in the window: GNOME cannot be asked to open the
+        // window on a chosen page.
+        const about = new PopupMenu.PopupSubMenuMenuItem(text('about'));
+        for (const line of [`قلّاب Qallap ${version}`, text('licence')])
+            about.menu.addMenuItem(new PopupMenu.PopupMenuItem(line, {reactive: false}));
+        about.menu.addAction(text('copyMail'),
+            () => St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, MAIL));
+        this.menu.addMenuItem(about);
     }
 
     /** The language being typed; any other layout leaves the letter as it is. */

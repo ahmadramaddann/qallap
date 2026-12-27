@@ -15,6 +15,13 @@ if [[ ${2:-} != inner ]]; then
     target=$root/data/gnome-shell/extensions/$uuid
     mkdir -p "$target"
     unzip -qo "$here/../../dist/$uuid.zip" -d "$target"
+    # The window opens by itself on a first run, over the program being tested.
+    # WELCOME=1 lets it.
+    if [[ ! ${WELCOME:-} ]]; then
+        mkdir -p "$root/config/qallap"
+        python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["version-name"], end="")' \
+            "$target/metadata.json" >"$root/config/qallap/welcomed"
+    fi
     exec env -i PATH=/usr/bin:/bin:/snap/bin LANG=en_US.UTF-8 USER="$USER" \
         HOME="$root/home" XDG_CONFIG_HOME="$root/config" XDG_DATA_HOME="$root/data" \
         XDG_CACHE_HOME="$root/cache" XDG_STATE_HOME="$root/state" \
