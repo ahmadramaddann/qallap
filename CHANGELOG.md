@@ -2,6 +2,24 @@
 
 All notable changes to Qallab are listed here.
 
+## [0.7.1] - pre-release
+
+- **Windows:** the installer closes a running Qallap itself, when upgrading and
+  when uninstalling, and a silent upgrade starts it again.
+- **Windows:** starting Qallap while it runs opens its window.
+- **Windows:** closing the window, or choosing Exit, asks first if a shortcut in
+  the boxes is not saved. Changing the language keeps what was typed.
+- **Windows:** the keyboard stays in the box it was in after Alt+Tab.
+- **Windows:** the window fits screens with a large scale, and can no longer be
+  made so small that parts of it are lost.
+- **Windows:** the box at the bottom suggests what the page on screen is about.
+- **Windows:** screen readers hear a name for each control and are told when a
+  change is saved or refused.
+- **Windows:** the delete question has "Delete" and "Cancel" in the window's
+  language, and Esc cancels it.
+- **Windows:** the suggestions button reads the right way round in Arabic, and
+  the line "Automatic" on the Keys tab is no longer cut off.
+
 ## [0.7.0] - pre-release
 
 - **Windows:** converting a selection now reads capitals and Shift characters as

@@ -172,9 +172,9 @@ pub fn auto_label(word: Trigger, lang: Lang) -> String {
     };
     let twice = |key: &str| {
         if arabic {
-            format!("{auto}: أمسك {held} واضغط {key} مرتين")
+            format!("{auto}: {held} مع {key} مرتين")
         } else {
-            format!("{auto}: hold {held}, press {key} twice")
+            format!("{auto}: {held} + {key} twice")
         }
     };
     match trigger {
@@ -409,10 +409,10 @@ mod tests {
     #[test]
     fn the_automatic_line_names_the_keys_it_means() {
         for (word, keys) in [
-            (Trigger::DoubleShift, "hold Ctrl, press Shift twice"),
-            (Trigger::DoubleCtrl, "hold Shift, press Ctrl twice"),
+            (Trigger::DoubleShift, "Ctrl + Shift twice"),
+            (Trigger::DoubleCtrl, "Shift + Ctrl twice"),
             (Trigger::Key(0x42), "Ctrl + F8"),
-            (Trigger::CtrlShift, "hold Ctrl, press Shift twice"),
+            (Trigger::CtrlShift, "Ctrl + Shift twice"),
         ] {
             assert_eq!(
                 auto_label(word, Lang::English),

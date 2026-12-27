@@ -69,6 +69,7 @@ fn main() -> windows::core::Result<()> {
     let _single = unsafe { CreateMutexW(None, false, w!(r"Local\Qallap")) }?;
     // SAFETY: read straight after the call that set it.
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+        show_the_running_one();
         return Ok(());
     }
 
@@ -120,6 +121,31 @@ fn main() -> windows::core::Result<()> {
     )?;
     let _ = tray.join();
     Ok(())
+}
+
+/// Whoever starts the program a second time wants to see it: the copy already
+/// running opens its window.
+#[cfg(windows)]
+fn show_the_running_one() {
+    use windows::Win32::Foundation::{LPARAM, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        AllowSetForegroundWindow, FindWindowW, GetWindowThreadProcessId, PostMessageW,
+    };
+    use windows::core::{PCWSTR, w};
+
+    // Still starting if there is no window yet; it then shows nothing new.
+    // SAFETY: a constant class name.
+    let Ok(window) = (unsafe { FindWindowW(w!("QallapTray"), PCWSTR::null()) }) else {
+        return;
+    };
+    let mut process = 0;
+    // SAFETY: `process` outlives the call. Only the program just started by the
+    // person may bring a window forward, so it lends the running one that right.
+    unsafe {
+        GetWindowThreadProcessId(window, Some(&mut process));
+        let _ = AllowSetForegroundWindow(process);
+        let _ = PostMessageW(Some(window), tray::WM_APP_SHOW, WPARAM(0), LPARAM(0));
+    }
 }
 
 /// Two programs would both act on every gesture, so say so and stop.
