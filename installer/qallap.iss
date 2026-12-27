@@ -131,6 +131,8 @@ end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 begin
-  if Step = usUninstall then
+  // Before Uninstall looks whether the program runs: an upgrade from 0.7.0 or
+  // earlier leaves that check recorded, and it would stop Uninstall.
+  if Step = usAppMutexCheck then
     CloseTheProgram;
 end;
