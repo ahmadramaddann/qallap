@@ -576,55 +576,12 @@ pub fn tooltip(
     text
 }
 
+pub use qallap_core::share::MAIL;
+
 /// The message to send friends, ready to paste into any chat.
 pub fn share_message(lang: Lang) -> String {
-    let version = env!("CARGO_PKG_VERSION");
-    let repository = env!("CARGO_PKG_REPOSITORY");
-    let download = format!("{repository}/releases/download/v{version}/qallap-{version}");
-    let windows = format!("{download}-setup.exe");
-    let ubuntu = format!("{download}-gnome.zip");
-    let how = format!("{repository}#readme");
-    let lines: &[&str] = match lang {
-        Lang::Arabic => &[
-            "السلام عليكم 🌿",
-            "أنصحك تجرّب برنامج «قلّاب» 😄",
-            "يصحّح لك الكتابة باللغة الخطأ: كتبتَ بالعربية والمفاتيح على الإنجليزية؟ \
-             اضغط Shift مرتين، فتصير الكتابة صحيحة ✨",
-            "مجاني ورائع جدًا!",
-            "",
-            "حمّله على ويندوز:",
-            &windows,
-            "",
-            "أو على لينكس (أوبونتو 26.04):",
-            &ubuntu,
-            "وطريقة تثبيته هنا:",
-            &how,
-            "",
-            "وإن حذّرك ويندوز فلأنه نسخة تجريبية غير موقّعة بعد 🙂",
-        ],
-        Lang::English => &[
-            "Hi there 🌿",
-            "You should try Qallap 😄",
-            "It fixes typing in the wrong language: typed Arabic with the keyboard on \
-             English? Tap Shift twice and it comes out right ✨",
-            "It's free, and really good!",
-            "",
-            "Get it for Windows:",
-            &windows,
-            "",
-            "Or for Linux (Ubuntu 26.04):",
-            &ubuntu,
-            "How to install it:",
-            &how,
-            "",
-            "If Windows warns you, it's because this beta isn't signed yet 🙂",
-        ],
-    };
-    lines.join("\r\n")
+    qallap_core::share::message(lang == Lang::Arabic)
 }
-
-/// Where to write to about the program.
-pub const MAIL: &str = "qallap.app@gmail.com";
 
 pub fn about(lang: Lang) -> String {
     let slogans = format!("{SLOGAN_ARABIC}\u{200F}\n{SLOGAN_ENGLISH}\u{200E}");
