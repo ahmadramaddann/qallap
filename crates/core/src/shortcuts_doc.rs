@@ -2,7 +2,7 @@
 //! Comments, lines we do not understand, order and line endings stay.
 
 use crate::engine::{Layouts, MAX_EXPANSION_CHARS, names_collide};
-use crate::shortcuts::{LocalTime, fill, parse_line};
+use crate::shortcuts::{LocalTime, clean_name, fill, parse_line};
 
 /// One shortcut and the line it is on.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,6 +18,8 @@ pub enum Refusal {
     EmptyName,
     /// Has a space or `=`, or starts with `#`.
     BadName(String),
+    /// Neither layout can type all of it.
+    Untypeable(String),
     /// Another shortcut is typed with the same keys.
     Taken(String),
     EmptyText,
@@ -135,9 +137,9 @@ impl ShortcutsDoc {
         replacing: Option<usize>,
         layouts: Option<&Layouts>,
     ) -> Result<String, Refusal> {
-        let names: Vec<&str> = names
+        let names: Vec<String> = names
             .split([',', '،'])
-            .map(str::trim)
+            .map(clean_name)
             .filter(|name| !name.is_empty())
             .collect();
         if names.is_empty() {
@@ -149,15 +151,19 @@ impl ShortcutsDoc {
             .filter(|entry| Some(entry.line) != replacing)
             .flat_map(|entry| entry.names)
             .collect();
-        for &name in &names {
+        for name in &names {
             if name.starts_with('#') || name.contains(|c: char| c == '=' || c.is_whitespace()) {
-                return Err(Refusal::BadName(name.to_owned()));
+                return Err(Refusal::BadName(name.clone()));
+            }
+            // A name collides with itself exactly when a layout can type it.
+            if layouts.is_some_and(|l| !names_collide(name, name, l)) {
+                return Err(Refusal::Untypeable(name.clone()));
             }
             let collides = |other: &String| {
                 other == name || layouts.is_some_and(|l| names_collide(name, other, l))
             };
             if others.iter().any(collides) {
-                return Err(Refusal::Taken(name.to_owned()));
+                return Err(Refusal::Taken(name.clone()));
             }
         }
         let text = text.trim();

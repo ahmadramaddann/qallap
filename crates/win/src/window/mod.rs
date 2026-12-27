@@ -1,6 +1,7 @@
 //! The window: the shortcuts, a box to try them in, and the keys. It runs on
 //! the tray's thread.
 
+use qallap_core::shortcuts::clean_name;
 use qallap_core::shortcuts::{LocalTime, fill};
 use qallap_core::shortcuts_doc::Entry;
 
@@ -35,8 +36,8 @@ pub fn animates(tab: Tab, minimized: bool, effects_on: bool) -> bool {
 pub fn keeps_a_name(names: &[String], typed: &str) -> bool {
     typed
         .split([',', '،'])
-        .map(str::trim)
-        .any(|typed| names.iter().any(|name| name == typed))
+        .map(clean_name)
+        .any(|typed| names.contains(&typed))
 }
 
 /// Whether the boxes hold a shortcut that is not in the file, which closing the
@@ -165,6 +166,8 @@ mod tests {
         assert!(keeps_a_name(&names, "d, date"));
         assert!(keeps_a_name(&names, " date "));
         assert!(keeps_a_name(&names, "x، d"));
+        // With the direction mark that comes along with pasted text.
+        assert!(keeps_a_name(&names, "\u{200F}date"));
         // A new name typed while the row is still selected is a new shortcut.
         assert!(!keeps_a_name(&names, "ج"));
         assert!(!keeps_a_name(&names, ""));

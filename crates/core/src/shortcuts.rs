@@ -46,9 +46,8 @@ pub(crate) fn parse_line(line: &str) -> Option<Shortcut> {
     let (names, text) = line.split_once('=')?;
     let names: Vec<String> = names
         .split([',', '،'])
-        .map(str::trim)
+        .map(clean_name)
         .filter(|name| !name.is_empty())
-        .map(str::to_owned)
         .collect();
     let text = text.trim();
     if names.is_empty() || text.is_empty() {
@@ -58,6 +57,19 @@ pub(crate) fn parse_line(line: &str) -> Option<Shortcut> {
         names,
         text: text.to_owned(),
     })
+}
+
+/// A name without the invisible marks that come along with pasted text, such as
+/// direction marks: no key types them.
+pub fn clean_name(name: &str) -> String {
+    let visible: String = name
+        .chars()
+        .filter(|&c| {
+            !matches!(c, '\u{61C}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}'
+                | '\u{2066}'..='\u{2069}' | '\u{FEFF}')
+        })
+        .collect();
+    visible.trim().to_owned()
 }
 
 /// Fills in `{date}` (DD/MM/YYYY) and `{time}` (HH:MM).

@@ -331,6 +331,20 @@ impl Engine {
         self.forget();
     }
 
+    /// The layout the system reports as `k` goes down. Only a key that types is
+    /// listened to: a program slow to change its layout after a fix still
+    /// reports the old one at the Shift that asks to undo it.
+    pub(crate) fn layout_at(&mut self, k: KeyInput, id: LayoutId) {
+        let types = !k.extended
+            && TYPING_SCANS.contains(&k.scan)
+            && ![Modifier::Ctrl, Modifier::Alt, Modifier::Win]
+                .into_iter()
+                .any(|modifier| self.holds(modifier));
+        if types {
+            self.set_layout(id);
+        }
+    }
+
     /// Tells the engine which layout is active. A change forgets the word.
     pub fn set_layout(&mut self, id: LayoutId) {
         if self.current != Some(id) {
@@ -540,7 +554,7 @@ impl Engine {
             .is_some_and(|at| k.time_ms.saturating_sub(at) > IDLE_MS)
         {
             self.last_typed_ms = None;
-            self.forget();
+            self.break_word(0);
         }
         let gesture = self.gestures.key(&k);
 
@@ -658,6 +672,10 @@ impl Engine {
         if k.scan == scan::BACKSPACE && !k.extended {
             self.word.backspace();
             self.last_typed_ms = Some(k.time_ms);
+            return None;
+        }
+        if is_keypad(k) {
+            self.break_word(1);
             return None;
         }
         if k.extended || !TYPING_SCANS.contains(&k.scan) {
@@ -972,6 +990,15 @@ impl Engine {
         matches!(self.field, Field::Normal | Field::Spreadsheet)
     }
 
+    /// As [`forget`](Self::forget), but what is typed up to the next space
+    /// still belongs to the word on screen, and is left alone with it.
+    fn break_word(&mut self, more: usize) {
+        let mut word = std::mem::take(&mut self.word);
+        self.forget();
+        word.break_off(more);
+        self.word = word;
+    }
+
     fn forget(&mut self) {
         self.word.clear();
         self.restore = None;
@@ -979,6 +1006,15 @@ impl Engine {
         self.selection_asked = false;
         self.generation += 1;
     }
+}
+
+/// A keypad key: a digit or sign, or with Num Lock off a move of the cursor.
+/// Which of the two is not told, so it is taken for a character.
+fn is_keypad(k: KeyInput) -> bool {
+    matches!(
+        (k.scan, k.extended),
+        (0x37 | 0x47..=0x53, false) | (0x35, true)
+    )
 }
 
 fn is_equals(key: Stroke) -> bool {

@@ -198,8 +198,10 @@ pub fn worker(
                 send::send(&send::plan_lift(&lift), send::TAG_OWN);
                 let still_wanted =
                     || live.load(Ordering::SeqCst) == ticket && util::foreground() == window;
-                let text = selection::read_selection(still_wanted).unwrap_or_default();
-                hook.send(ToHook::Selection { ticket, text });
+                selection::read_selection(still_wanted, |text| {
+                    let text = text.unwrap_or_default();
+                    hook.send(ToHook::Selection { ticket, text });
+                });
             }
         }
     }

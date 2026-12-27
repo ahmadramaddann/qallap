@@ -59,7 +59,8 @@ US English. Write the result and date in each column.
 
 In each program: type `lvpfh`, double Shift → `مرحبا`; again → `lvpfh`. Switch to
 Arabic, type `b`, double Shift → `b` with nothing else erased. Keep typing during
-a fix → nothing lost or doubled.
+a fix → nothing lost or doubled. Type `as`, a keypad digit, `df`, double Shift →
+nothing changes; after a space, the next word is fixed as usual.
 
 | Program | Win 10 | Win 11 |
 |---|---|---|
@@ -80,12 +81,14 @@ a fix → nothing lost or doubled.
 | Check | Win 10 | Win 11 |
 |---|---|---|
 | Keep Ctrl held: the text changes at the second tap, in WhatsApp, Firefox and Claude too | | |
+| In a program slow to change layout: fix, then double Shift at once → the word comes back | | |
 | Line in Notepad, Word, Excel cell, Edge address bar, Explorer rename | | |
 | Two lines in a chat box: becomes two lines, **not sent** | | |
 | Nothing selected in VS Code: nothing happens | | |
 | Text selected on a web page (not editable): nothing happens | | |
 | An image copied beforehand is still on the clipboard | | |
 | With a clipboard manager running, and in Word or over remote desktop: what was copied before is still there | | |
+| Copy `mine`, convert a selection in Word, then paste → `mine` | | |
 
 ### Shortcuts
 
@@ -95,6 +98,7 @@ a fix → nothing lost or doubled.
 | Double Shift restores; nothing appears in Win+V history | | |
 | File saved by Notepad (and as UTF-16) still works | | |
 | `=سلام` expands whether لا is typed with its own key or as ل then ا | | |
+| A name pasted from WhatsApp works; `café` is refused with its reason | | |
 
 ### The Keys page
 

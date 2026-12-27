@@ -13,6 +13,9 @@ pub struct Word {
     /// Set when part of the word is no longer known: nothing more is kept
     /// until the next space.
     spoiled: bool,
+    /// How many characters of a spoiled word are on screen, when that can be
+    /// counted: once they are all erased, the next word is known again.
+    hidden: Option<usize>,
 }
 
 /// Typed text must never reach a log, so only the length is shown.
@@ -31,6 +34,8 @@ impl Word {
         if self.spoiled {
             if space {
                 self.clear();
+            } else if let Some(hidden) = &mut self.hidden {
+                *hidden += typed.chars().count();
             }
             return;
         }
@@ -51,6 +56,13 @@ impl Word {
     /// Removes one character. A key that typed several cannot be split, so the
     /// word is forgotten instead.
     pub fn backspace(&mut self) {
+        if let Some(hidden) = &mut self.hidden {
+            *hidden -= 1;
+            if *hidden == 0 {
+                self.clear();
+            }
+            return;
+        }
         match self.keys.last() {
             Some((_, typed)) if typed.chars().count() > 1 => self.spoil(),
             Some(_) => {
@@ -64,12 +76,31 @@ impl Word {
     pub fn clear(&mut self) {
         self.keys.clear();
         self.spoiled = false;
+        self.hidden = None;
     }
 
     /// Forgets the word, including whatever is typed up to the next space.
     pub fn spoil(&mut self) {
         self.keys.clear();
         self.spoiled = true;
+        self.hidden = None;
+    }
+
+    /// What was typed so far can no longer be converted, and `more` characters
+    /// we do not know of followed it. A word still being typed is spoiled, so
+    /// that its end is not taken for all of it.
+    pub fn break_off(&mut self, more: usize) {
+        if self.spoiled {
+            if let Some(hidden) = &mut self.hidden {
+                *hidden += more;
+            }
+        } else if self.is_empty() || self.ends_with_space() {
+            self.clear();
+        } else {
+            let hidden = self.char_count() + more;
+            self.spoil();
+            self.hidden = Some(hidden);
+        }
     }
 
     pub fn is_empty(&self) -> bool {
