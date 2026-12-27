@@ -29,12 +29,12 @@ d, date = {date}
 
 ## <picture><img src="media/icons/trust.svg" alt="" width="26" height="26"></picture>&nbsp;التحقق من الملف والشبكة
 
-قارن بصمة الملف الذي نزّلته بما في [`SHA256SUMS`](https://github.com/ahmadramaddann/qallap/releases/download/v0.7.1/SHA256SUMS). في PowerShell اكتب:
+قارن بصمة الملف الذي نزّلته بما في [`SHA256SUMS`](https://github.com/ahmadramaddann/qallap/releases/download/v0.8.0/SHA256SUMS). في PowerShell اكتب:
 
 <div dir="ltr">
 
 ```
-Get-FileHash qallap-0.7.1-setup.exe
+Get-FileHash qallap-0.8.0-setup.exe
 ```
 
 </div>
