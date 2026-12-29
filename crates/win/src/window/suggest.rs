@@ -195,7 +195,7 @@ fn create(owner: HWND, lang: Lang, dpi: u32, font: HFONT) -> windows::core::Resu
             Some(WPARAM(0)),
             Some(LPARAM(extended)),
         );
-        for (index, column) in [WIDTH - 150, 100].into_iter().enumerate() {
+        for (index, column) in [WIDTH - 210, 180].into_iter().enumerate() {
             let column = LVCOLUMNW {
                 mask: LVCF_WIDTH,
                 cx: px(column),
