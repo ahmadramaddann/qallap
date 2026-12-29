@@ -10,15 +10,17 @@ pub enum Feature {
     Selection,
     Shortcuts,
     Paste,
+    /// Pasting each older copy on a new line.
+    PasteLines,
     Pause,
 }
 
 /// The tabs, in order. Paste is left out when no copies are kept.
 pub fn features(options: &Options) -> Vec<Feature> {
-    use Feature::{FixWord, Paste, Pause, Selection, Shortcuts};
-    [FixWord, Selection, Shortcuts, Paste, Pause]
+    use Feature::{FixWord, Paste, PasteLines, Pause, Selection, Shortcuts};
+    [FixWord, Selection, Shortcuts, Paste, PasteLines, Pause]
         .into_iter()
-        .filter(|&feature| feature != Paste || options.clips_max > 0)
+        .filter(|&feature| !matches!(feature, Paste | PasteLines) || options.clips_max > 0)
         .collect()
 }
 
@@ -44,10 +46,10 @@ mod tests {
 
     #[test]
     fn features_leave_paste_out_when_copies_are_off() {
-        use Feature::{FixWord, Paste, Pause, Selection, Shortcuts};
+        use Feature::{FixWord, Paste, PasteLines, Pause, Selection, Shortcuts};
         assert_eq!(
             features(&Options::default()),
-            [FixWord, Selection, Shortcuts, Paste, Pause]
+            [FixWord, Selection, Shortcuts, Paste, PasteLines, Pause]
         );
         assert_eq!(
             features(&without_copies()),

@@ -15,7 +15,7 @@ const wasm = `${target}/wasm32-unknown-unknown/release/qallap_wasm.wasm`;
 const staging = GLib.dir_make_tmp('qallap-sim-XXXXXX');
 const read = path => new TextDecoder().decode(GLib.file_get_contents(path)[1]);
 const modules = ['core.js', 'hook.js', 'extension.js', 'shortcuts.js', 'layouts.js',
-    'prefs-core.js', 'prefs-files.js'];
+    'prefs-core.js', 'prefs-files.js', 'prefs-scene.js'];
 for (const name of modules) {
     let source = read(`${root}/linux/extension/${name}`);
     if (name === 'hook.js' || name === 'extension.js') {

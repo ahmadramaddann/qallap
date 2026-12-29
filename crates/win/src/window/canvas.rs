@@ -167,7 +167,17 @@ impl Pencil {
         let px = |size| self.px(size);
         let badge = px(36);
         let top = px(16);
-        let height = px(48);
+        let many = match picture {
+            Picture::Moving(frame) => frame.text.contains('\n'),
+            Picture::Still(_, after) => after.text.contains('\n'),
+        };
+        // Four lines need what is above the keys.
+        let top = if many { px(4) } else { top };
+        let height = if many {
+            px(90).min(self.height - px(46)) - px(6)
+        } else {
+            px(48)
+        };
         match picture {
             Picture::Moving(frame) => {
                 let field = (self.width - badge - px(48)).max(px(100));
@@ -207,7 +217,20 @@ impl Pencil {
             self.rounded(inner, MARKED, MARKED);
         }
         let ink = if frame.selected { WHITE } else { INK };
-        self.text(&frame.text, at, ink, 22);
+        let lines: Vec<&str> = frame.text.split('\n').collect();
+        if lines.len() == 1 {
+            return self.text(&frame.text, at, ink, 22);
+        }
+        let each = (at.bottom - at.top) / 4;
+        for (index, line) in (0..).zip(lines) {
+            let top = at.top + index * each;
+            let row = RECT {
+                top,
+                bottom: top + each,
+                ..at
+            };
+            self.text(line, row, ink, 13);
+        }
     }
 
     /// The tray icon, as large as the picture needs it.

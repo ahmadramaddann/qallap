@@ -31,7 +31,7 @@ export class ShortcutsPage {
             edit.add(row);
         }
 
-        this._suggest = new Gtk.MenuButton({label: say('suggestions'), valign: Gtk.Align.CENTER});
+        this._suggest = button(say('suggestions'), () => this._showSuggestions());
         this._add = button(say('add'), () => this._change(0), 'suggested-action');
         this._save = button(say('saveChange'), () => this._change(1));
         this._delete = button(say('delete'), () => this._confirmDelete(), 'destructive-action');
@@ -124,34 +124,85 @@ export class ShortcutsPage {
     }
 
     _showOffers() {
-        const offers = this._app.logic.offers(this._loaded ?? '');
-        const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 2});
-        const popover = new Gtk.Popover();
-        for (const group of offers.groups) {
-            if (!group.items.length)
-                continue;
-            const title = new Gtk.Label({
-                label: this._app.arabic ? group.ar : group.en, xalign: 0, margin_top: 6,
-            });
-            title.add_css_class('heading');
-            box.append(title);
-            for (const [name, text] of group.items) {
-                const item = button(`${typed(name)}   ${text}`, () => {
-                    popover.popdown();
-                    this._select(null);
-                    this._name.text = name;
-                    this._output.text = text;
-                }, 'flat');
-                item.get_child().xalign = 0;
-                box.append(item);
+        this._offers = this._app.logic.offers(this._loaded ?? '').groups
+            .filter(group => group.items.length);
+        this._suggest.sensitive = this._loaded !== null && this._offers.length > 0;
+    }
+
+    /** A tab for each group, a box for each shortcut, and one button for all. */
+    _showSuggestions() {
+        const {say} = this._app.words;
+        const picked = new Set();
+        const stack = new Gtk.Stack();
+        const add = button(say('addChosen'), () => {
+            dialog.close();
+            this._addAll([...picked]);
+        }, 'suggested-action');
+        const count = () => {
+            add.label = `${say('addChosen')} (${picked.size})`;
+            add.sensitive = picked.size > 0;
+        };
+        for (const group of this._offers) {
+            const list = new Gtk.ListBox({selection_mode: Gtk.SelectionMode.NONE});
+            list.add_css_class('boxed-list');
+            for (const item of group.items) {
+                const [name, text] = item;
+                const row = new Adw.ActionRow({title: text, subtitle: typed(name), use_markup: false});
+                const tick = new Gtk.CheckButton({valign: Gtk.Align.CENTER});
+                tick.connect('toggled', () => {
+                    if (tick.active)
+                        picked.add(item);
+                    else
+                        picked.delete(item);
+                    count();
+                });
+                row.add_prefix(tick);
+                row.activatable_widget = tick;
+                list.append(row);
             }
+            stack.add_titled(list, group.en, this._app.arabic ? group.ar : group.en);
         }
-        popover.set_child(new Gtk.ScrolledWindow({
-            child: box, propagate_natural_height: true, propagate_natural_width: true,
-            max_content_height: 360, hscrollbar_policy: Gtk.PolicyType.NEVER,
+        count();
+        const box = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL, spacing: 12,
+            margin_top: 12, margin_bottom: 12, margin_start: 12, margin_end: 12,
+        });
+        box.append(new Gtk.StackSwitcher({stack, halign: Gtk.Align.CENTER}));
+        box.append(new Gtk.ScrolledWindow({
+            child: stack, vexpand: true, hscrollbar_policy: Gtk.PolicyType.NEVER,
         }));
-        this._suggest.popover = popover;
-        this._suggest.sensitive = this._loaded !== null && box.get_first_child() !== null;
+        add.halign = Gtk.Align.CENTER;
+        box.append(add);
+        const view = new Adw.ToolbarView({content: box});
+        view.add_top_bar(new Adw.HeaderBar());
+        const dialog = new Adw.Dialog({
+            title: say('suggestions'), child: view, content_width: 520, content_height: 460,
+        });
+        dialog.present(this._app.window);
+    }
+
+    /** Adds every one of `picks` to the file in one write. */
+    _addAll(picks) {
+        const {say} = this._app.words;
+        const current = load(FILE);
+        if (current === null || current !== this._loaded) {
+            this._reload();
+            this._tell(say(current === null ? 'unreadable' : 'changed'));
+            this._showButtons();
+            return;
+        }
+        let file = current;
+        for (const [name, text] of picks)
+            file = this._app.logic.edit(0, 0, this._app.pair, name, text, file).file ?? file;
+        if (file === current)
+            return;
+        if (!save(FILE, file)) {
+            this._tell(say('notSaved'));
+            return;
+        }
+        this._reload();
+        this._showButtons();
+        this._tell(say('saved'));
     }
 
     _select(entry) {

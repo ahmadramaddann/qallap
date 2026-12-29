@@ -110,6 +110,8 @@ pub enum Text {
     KeysSelection,
     KeysAuto,
     Suggestions,
+    SuggestTitle,
+    AlreadyAdded,
     OpenIssues,
     CopyMail,
     Copied,
@@ -135,7 +137,7 @@ pub enum Text {
 }
 
 #[cfg(test)]
-const TEXTS: [Text; 48] = [
+const TEXTS: [Text; 50] = [
     Text::YouType,
     Text::YouGet,
     Text::Name,
@@ -162,6 +164,8 @@ const TEXTS: [Text; 48] = [
     Text::KeysSelection,
     Text::KeysAuto,
     Text::Suggestions,
+    Text::SuggestTitle,
+    Text::AlreadyAdded,
     Text::OpenIssues,
     Text::CopyMail,
     Text::Copied,
@@ -224,6 +228,8 @@ pub fn say(text: Text, lang: Lang) -> &'static str {
         Text::KeysSelection => ("تحويل النص المحدد", "Convert selected text"),
         Text::KeysAuto => ("تلقائي", "Automatic"),
         Text::Suggestions => ("★ اقتراحات جاهزة لاختصاراتك…", "★ Ready-made shortcuts…"),
+        Text::SuggestTitle => ("اقتراحات جاهزة", "Ready-made shortcuts"),
+        Text::AlreadyAdded => ("مضاف", "added"),
         Text::OpenIssues => (
             "افتح صفحة الملاحظات في GitHub",
             "Open the feedback page on GitHub",
@@ -392,6 +398,14 @@ pub fn try_label(
             format!("جرّب هنا: اكتب \u{200E}={name} ثم مسافة")
         }
         (Feature::Shortcuts, Some(name)) => format!("Try here: type ={name}, then Space"),
+        (Feature::PasteLines, _) => {
+            let keys = combination(options.paste.add_line);
+            if arabic {
+                format!("جرّب هنا: انسخ عدة نصوص، ثم {keys} مرة بعد مرة")
+            } else {
+                format!("Try here: copy a few texts, then {keys} again and again")
+            }
+        }
         (Feature::Paste, _) => {
             let keys = combination(options.paste.cycle);
             if arabic {
@@ -420,6 +434,7 @@ pub fn feature_title(feature: Feature, lang: Lang) -> &'static str {
         Feature::Selection => ("النص المحدد", "Selection"),
         Feature::Shortcuts => ("الاختصارات", "Shortcuts"),
         Feature::Paste => ("اللصق", "Paste"),
+        Feature::PasteLines => ("سطر لكل منسوخ", "Line by line"),
         Feature::Pause => ("الإيقاف", "Pause"),
     };
     match lang {
@@ -494,6 +509,23 @@ pub fn help_lines(feature: Feature, options: &Options, lang: Lang) -> Vec<String
                 ]
             }
         }
+        (Feature::PasteLines, true) => vec![
+            "انسخ بالترتيب ما تحتاجه، ثم الصقه كله دون أن ترجع إليه.".to_owned(),
+            format!(
+                "{} يضيف المنسوخ في سطر جديد.",
+                combination(options.paste.add_line)
+            ),
+            "أعد الضغطة فيأتي الذي نُسخ قبله: الأحدث أولًا.".to_owned(),
+        ],
+        (Feature::PasteLines, false) => vec![
+            "Copy what you need one after another, then paste it all without going back."
+                .to_owned(),
+            format!(
+                "{} adds a copy on a new line.",
+                combination(options.paste.add_line)
+            ),
+            "Each press brings the one copied before: newest first.".to_owned(),
+        ],
         (Feature::Pause, true) => vec![
             format!("الإيقاف أو الاستئناف: {pause}، أو من قائمة الأيقونة."),
             "الأيقونة: ق للعربية وQ للإنجليزية، ورمادية عند الإيقاف.".to_owned(),
@@ -505,6 +537,14 @@ pub fn help_lines(feature: Feature, options: &Options, lang: Lang) -> Vec<String
             "Not in password fields or admin windows. Pause before a password in a terminal."
                 .to_owned(),
         ],
+    }
+}
+
+/// The button that adds the ticked suggestions.
+pub fn add_chosen(count: usize, lang: Lang) -> String {
+    match lang {
+        Lang::Arabic => format!("أضف المختار ({count})"),
+        Lang::English => format!("Add chosen ({count})"),
     }
 }
 

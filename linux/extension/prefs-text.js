@@ -16,6 +16,7 @@ const TEXT = {
     insertTime: ['أدرج الوقت', 'Insert time'],
     suggestions: ['اقتراحات جاهزة', 'Ready-made shortcuts'],
     add: ['أضف', 'Add'],
+    addChosen: ['أضف المختار', 'Add chosen'],
     saveChange: ['احفظ التعديل', 'Save change'],
     delete: ['احذف', 'Delete'],
     clear: ['فرّغ الخانتين', 'Clear'],
