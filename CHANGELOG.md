@@ -2,11 +2,13 @@
 
 All notable changes to Qallab are listed here.
 
-## [Unreleased]
+## [0.12.0] - pre-release
 
-- A new icon.
-- The icon in the bar is the program's own, blue for Arabic and brick red for
+- A new icon, and the same one in the bar: blue for Arabic, brick red for
   English, grey while paused.
+- The message for friends is in a box on About, to change before copying it.
+- In the moving pictures the keys stay still: the count no longer pushes them
+  aside, and a pressed key changes colour without moving.
 
 ## [0.11.0] - pre-release
 
