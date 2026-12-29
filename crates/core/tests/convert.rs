@@ -129,3 +129,16 @@ fn a_text_all_in_capitals_was_typed_with_caps_lock() {
     let (us, arabic) = (with_caps_lock(us()), with_caps_lock(arabic101()));
     assert_eq!(convert_text("HGSGHL UGD;L", &us, &arabic), "السلام عليكم");
 }
+
+/// Word turns a sentence's first letter into a capital, and curls quotes.
+#[test]
+fn what_word_changed_is_read_as_it_was_typed() {
+    let (us, ar) = (us(), arabic101());
+    let to_arabic = |text| convert_text(text, &us, &ar);
+    assert_eq!(to_arabic("I`h lehg"), "هذا مثال");
+    assert_eq!(to_arabic("lk Ih"), "من ها");
+    // A capital that does start an Arabic word was meant.
+    assert_eq!(to_arabic("Hpl]"), "أحمد");
+    // Curled quotes are the key they were typed with.
+    assert_eq!(to_arabic("\u{2019}f"), to_arabic("'f"));
+}

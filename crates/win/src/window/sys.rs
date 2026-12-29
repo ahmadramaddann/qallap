@@ -312,7 +312,16 @@ pub fn show(tab: Option<Tab>, lang: Lang) {
     }
     // Otherwise the keyboard goes back to where the person left it.
     if fresh || tab.is_some() {
-        focus(window, ID_TRY_BOX);
+        focus(window, home());
+    }
+}
+
+/// Where the keyboard goes: the box to try things in, when it is there.
+fn home() -> i32 {
+    if STATE.with_borrow(|state| state.tab) == Tab::About {
+        ID_TABS
+    } else {
+        ID_TRY_BOX
     }
 }
 
@@ -330,7 +339,7 @@ fn restore_focus(window: HWND) {
         // SAFETY: the control is ours.
         let _ = unsafe { SetFocus(Some(last)) };
     } else {
-        focus(window, ID_TRY_BOX);
+        focus(window, home());
     }
 }
 
@@ -415,6 +424,10 @@ fn show_page(window: HWND) {
         .chain(KEYS_PAGE.map(|id| (id, tab == Tab::Keys)));
     for (id, shown) in pages {
         set_shown(window, id, shown);
+    }
+    // There is nothing to try on About.
+    for id in [ID_TRY_LABEL, ID_TRY_BOX] {
+        set_shown(window, id, tab != Tab::About);
     }
     show_try_label(window);
     show_sticky(window);
@@ -1600,14 +1613,9 @@ fn arrange(window: HWND) {
     let about = (11 * line).min(try_label - (top + gap) - 2 * (button + gap));
     place(ID_ABOUT, margin, top + gap, width, about);
     let contact = top + gap + about;
-    place(ID_ISSUES, margin, contact, px(250), button);
-    place(
-        ID_COPY_MAIL,
-        margin + px(250) + gap,
-        contact,
-        px(200),
-        button,
-    );
+    let both = margin + (width - px(450) - gap) / 2;
+    place(ID_ISSUES, both, contact, px(250), button);
+    place(ID_COPY_MAIL, both + px(250) + gap, contact, px(200), button);
     let share = width.min(px(400));
     place(
         ID_SHARE,

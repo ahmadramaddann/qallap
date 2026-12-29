@@ -26,6 +26,7 @@ pub fn convert_text(text: &str, from: &KeyTable, to: &KeyTable) -> String {
     let mut out = String::with_capacity(text.len());
     let locked = typed_with_caps_lock(text);
     let mut rest = text;
+    let mut word_starts = true;
     while let Some(first) = rest.chars().next() {
         let convert = |typed: &str| {
             from.stroke_for(typed)
@@ -40,6 +41,29 @@ pub fn convert_text(text: &str, from: &KeyTable, to: &KeyTable) -> String {
         } else {
             convert(rest)
         };
+        // Word puts a capital at the start of a sentence, so "i" arrives as
+        // "I", whose Shift types a sign no Arabic word starts with.
+        let converted = if word_starts && first.is_ascii_uppercase() {
+            let plain = convert(first.to_ascii_lowercase().encode_utf8(&mut [0; 4]));
+            match (converted, plain) {
+                (Some(shifted), Some(plain)) if !is_letter(shifted.0) && is_letter(plain.0) => {
+                    Some(plain)
+                }
+                _ => converted,
+            }
+        } else {
+            converted
+        };
+        // Word also curls quotes, which no key of an English layout types.
+        let converted = converted.or_else(|| {
+            let straight = match first {
+                '‘' | '’' => "'",
+                '“' | '”' => "\"",
+                _ => return None,
+            };
+            convert(straight).map(|(new, _)| (new, first.len_utf8()))
+        });
+        word_starts = first.is_whitespace();
         match converted {
             Some((new, len)) => {
                 out.push_str(new);
@@ -52,6 +76,14 @@ pub fn convert_text(text: &str, from: &KeyTable, to: &KeyTable) -> String {
         }
     }
     out
+}
+
+/// Whether this starts with an Arabic letter, not a mark, sign or stretch.
+fn is_letter(text: &str) -> bool {
+    matches!(
+        text.chars().next(),
+        Some('\u{621}'..='\u{63A}' | '\u{641}'..='\u{64A}')
+    )
 }
 
 /// Capitals with no small letter among them were typed with Caps Lock on, not

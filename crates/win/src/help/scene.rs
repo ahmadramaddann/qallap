@@ -79,7 +79,12 @@ pub fn frame(feature: Feature, options: &Options, lang: Lang, now: LocalTime, ms
                 Lang::Arabic => "مسافة",
                 Lang::English => "Space",
             };
-            frame.caps = vec![cap(space, pressed(ms, 1400))];
+            // What is typed, key by key.
+            frame.caps = vec![
+                cap("=", pressed(ms, 500)),
+                cap("d", pressed(ms, 900)),
+                cap(space, pressed(ms, 1400)),
+            ];
             frame.text = match ms {
                 0..500 => String::new(),
                 500..900 => "=".to_owned(),
@@ -285,6 +290,8 @@ mod tests {
         assert_eq!(text(0), "");
         assert_eq!(text(500), "=");
         assert_eq!(text(900), "=d");
+        assert_eq!(down(&usual(Feature::Shortcuts, 550)), ["="]);
+        assert_eq!(down(&usual(Feature::Shortcuts, 950)), ["d"]);
         assert_eq!(down(&usual(Feature::Shortcuts, 1450)), ["Space"]);
         assert_eq!(text(1700), "24/12/2026 ");
     }

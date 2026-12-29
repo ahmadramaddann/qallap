@@ -2,6 +2,18 @@
 
 All notable changes to Qallab are listed here.
 
+## [0.11.0] - pre-release
+
+- **Windows:** converting a selection in Notepad no longer drops or repeats
+  letters: the text is pasted, and the clipboard is put back as it was.
+- **Windows:** in Word, converting a selection pastes too.
+- A selection whose first letter Word made a capital converts as it was typed
+  ("I`h" is هذا, not ÷ذا), and curled quotes count as the keys typed.
+- The shortcut's moving picture shows the three keys: =, the name, Space.
+- **Windows:** the About page has no box to try things in, and its buttons are
+  in the middle.
+- **Ubuntu:** the links on About are in the middle.
+
 ## [0.10.0] - pre-release
 
 - Ready-made shortcuts open in a window with a tab for each group: tick what you

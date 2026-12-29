@@ -14,10 +14,14 @@ use qallap_core::keys::KeyInput;
 use qallap_core::session::{Job, Work};
 use qallap_core::shortcuts::{LocalTime, parse_shortcuts};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+use windows::Win32::System::DataExchange::GetClipboardSequenceNumber;
 use windows::Win32::System::SystemInformation::GetLocalTime;
 
 use crate::hook::{HookSender, ToHook};
-use crate::{focus, layouts, paths, selection, send, util};
+use crate::{clipboard, focus, layouts, paths, selection, send, util};
+
+/// How long a program is given to take a paste before the clipboard is put back.
+const PASTE_MS: u64 = 500;
 
 pub struct TypistJob {
     pub job: Job,
@@ -98,21 +102,43 @@ fn type_out(
             && util::now_ms() <= deadline_ms
             && util::foreground() == window
     };
-    let paced = send::needs_pacing(&util::class_of(window));
+    let class = util::class_of(window);
+    let paced = send::needs_pacing(&class);
     let size = if paced { 1 } else { send::PIECE };
-    let typed = send::plan_paste(lift, replacement, size)
-        .iter()
-        .all(|piece| {
-            if paced {
-                util::let_it_read();
-                sleep(Duration::from_millis(send::PACE_MS));
-            }
-            let wanted = still_wanted();
-            if wanted {
-                send::send(piece, send::TAG_OWN);
-            }
-            wanted
-        });
+    // Without a clipboard that can be put back, the text is typed after all.
+    let before = send::needs_pasting(&class, replacement)
+        .then(clipboard::snapshot)
+        .flatten();
+    let erase_only;
+    let typing = if before.is_some() {
+        erase_only = Replacement {
+            text: String::new(),
+            ..replacement.clone()
+        };
+        &erase_only
+    } else {
+        replacement
+    };
+    let mut typed = send::plan_paste(lift, typing, size).iter().all(|piece| {
+        if paced {
+            util::let_it_read();
+            sleep(Duration::from_millis(send::PACE_MS));
+        }
+        let wanted = still_wanted();
+        if wanted {
+            send::send(piece, send::TAG_OWN);
+        }
+        wanted
+    });
+    let mut pasted = None;
+    if typed && before.is_some() {
+        typed =
+            still_wanted() && clipboard::set_private_text(&replacement.text.replace('\n', "\r\n"));
+        if typed {
+            pasted = Some(clipboard_sequence());
+            send::send(&send::plan_insert(), send::TAG_OWN);
+        }
+    }
     // The last character too, before the layout is switched or held keys
     // follow it.
     if paced {
@@ -134,6 +160,22 @@ fn type_out(
         }
     }
     hook.send(ToHook::Done { ticket });
+    if let (Some(before), Some(ours)) = (before, pasted) {
+        // The program reads the clipboard when it gets to the keys.
+        sleep(Duration::from_millis(PASTE_MS));
+        // Anything copied meanwhile is the person's, and stays.
+        for _ in 0..20 {
+            if clipboard_sequence() != ours || clipboard::restore(&before) {
+                break;
+            }
+            sleep(Duration::from_millis(10));
+        }
+    }
+}
+
+fn clipboard_sequence() -> u32 {
+    // SAFETY: no arguments.
+    unsafe { GetClipboardSequenceNumber() }
 }
 
 pub fn worker(

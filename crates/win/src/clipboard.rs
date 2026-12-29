@@ -98,7 +98,9 @@ impl LateCopy {
 }
 
 #[cfg(windows)]
-pub use sys::{Snapshot, listen, read_copied, read_text, restore, set_text, snapshot};
+pub use sys::{
+    Snapshot, listen, read_copied, read_text, restore, set_private_text, set_text, snapshot,
+};
 
 #[cfg(windows)]
 mod sys {
@@ -347,6 +349,24 @@ mod sys {
 
     pub fn set_text(text: &str) {
         set_text_in_block(text, 0);
+    }
+
+    /// Text to be pasted and then taken back: kept out of histories, ours too.
+    pub fn set_private_text(text: &str) -> bool {
+        let Some(_open) = Open::new() else {
+            return false;
+        };
+        // SAFETY: the clipboard is open.
+        if unsafe { EmptyClipboard() }.is_err() {
+            return false;
+        }
+        let bytes: Vec<u8> = crate::util::wide(text)
+            .iter()
+            .flat_map(|unit| unit.to_le_bytes())
+            .collect();
+        put(u32::from(CF_UNICODETEXT.0), &bytes);
+        mark_private();
+        true
     }
 
     /// Text in a block of at least `size` bytes.
