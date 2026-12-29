@@ -2,6 +2,12 @@
 
 All notable changes to Qallab are listed here.
 
+## [Unreleased]
+
+- A new icon.
+- The icon in the bar is the program's own, blue for Arabic and brick red for
+  English, grey while paused.
+
 ## [0.11.0] - pre-release
 
 - **Windows:** converting a selection in Notepad no longer drops or repeats

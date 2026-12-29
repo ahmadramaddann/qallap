@@ -1,5 +1,5 @@
 // The icon in the top bar and its menu. Its colour says the language typed.
-import Gio from 'gi://Gio';
+import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
@@ -34,10 +34,6 @@ const TEXT = {
 
 const MAIL = 'qallap.app@gmail.com';
 
-/** Blue for Arabic, brick red for English, grey while not running. */
-const picture = name => Gio.icon_new_for_string(
-    Gio.File.new_for_uri(import.meta.url).get_parent().get_child(`tray-${name}.svg`).get_path());
-
 export const Icon = GObject.registerClass(
 class QallapIcon extends PanelMenu.Button {
     _init({onPause, onRestart, onOpen, language, version}) {
@@ -45,7 +41,8 @@ class QallapIcon extends PanelMenu.Button {
         this._language = language;
         this._labels = []; // [label, what says its words]
         this._typed = 'en';
-        this._image = new St.Icon({gicon: picture('en'), style_class: 'system-status-icon'});
+        // The pictures are named in stylesheet.css.
+        this._image = new St.Widget({style_class: 'qallap-tray-en', y_align: Clutter.ActorAlign.CENTER});
         this.add_child(this._image);
 
         this._switch = new PopupMenu.PopupSwitchMenuItem('', false);
@@ -123,7 +120,8 @@ class QallapIcon extends PanelMenu.Button {
     }
 
     _draw() {
-        this._image.gicon = picture(this._paused || this._stopped ? 'paused' : this._typed);
+        const name = this._paused || this._stopped ? 'paused' : this._typed;
+        this._image.style_class = `qallap-tray-${name}`;
     }
 
     /** stopped: why Qallap is not running, one of the names above, or null. */

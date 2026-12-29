@@ -647,8 +647,8 @@ BUTTON = f"Main.panel.statusArea['{UUID}']"
 
 def icon(p):
     """The language shown, as its letter, and whether it is greyed."""
-    name, typed = p.s.js(f"[{BUTTON}._image.gicon.to_string(), {BUTTON}._typed]")
-    return {"ar": "ق", "en": "Q"}[typed], name.endswith("tray-paused.svg")
+    name, typed = p.s.js(f"[{BUTTON}._image.style_class, {BUTTON}._typed]")
+    return {"ar": "ق", "en": "Q"}[typed], name.endswith("paused")
 
 
 @test
