@@ -1,4 +1,4 @@
-// The letter in the top bar and its menu.
+// The icon in the top bar and its menu. Its colour says the language typed.
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
@@ -40,8 +40,10 @@ class QallapIcon extends PanelMenu.Button {
         super._init(0.5, 'Qallap');
         this._language = language;
         this._labels = []; // [label, what says its words]
-        this._letter = new St.Label({text: 'Q', y_align: Clutter.ActorAlign.CENTER});
-        this.add_child(this._letter);
+        this._typed = 'en';
+        // The pictures are named in stylesheet.css.
+        this._image = new St.Widget({style_class: 'qallap-tray-en', y_align: Clutter.ActorAlign.CENTER});
+        this.add_child(this._image);
 
         this._switch = new PopupMenu.PopupSwitchMenuItem('', false);
         this._say(this._switch, 'pause');
@@ -108,22 +110,28 @@ class QallapIcon extends PanelMenu.Button {
         return TEXT[name][this._arabic ? 0 : 1];
     }
 
-    /** The language being typed; any other layout leaves the letter as it is. */
+    /** The language being typed; any other layout leaves the colour as it is. */
     showLayout(id) {
         if (Object.hasOwn(ARABIC, id ?? ''))
-            this._letter.text = 'ق';
+            this._typed = 'ar';
         else if (Object.hasOwn(ENGLISH, id ?? ''))
-            this._letter.text = 'Q';
+            this._typed = 'en';
+        this._draw();
+    }
+
+    _draw() {
+        const name = this._paused || this._stopped ? 'paused' : this._typed;
+        this._image.style_class = `qallap-tray-${name}`;
     }
 
     /** stopped: why Qallap is not running, one of the names above, or null. */
     showState(paused, stopped) {
-        this._letter.opacity = paused || stopped ? 100 : 255;
         this._paused = paused;
         this._switch.setToggleState(paused);
         this._switch.visible = !stopped;
         this._status.visible = !!stopped;
         this._stopped = stopped;
+        this._draw();
         this._status.label.text = stopped ? this._text(stopped) : '';
         this._keyboard.visible = stopped === 'layouts';
         this._restart.visible = stopped === 'error';

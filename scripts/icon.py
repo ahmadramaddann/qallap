@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Builds crates/win/assets/qallap.ico from the SVG drawings beside it.
 
-The drawing is a Q ring holding the head of ق, under its two dots, crossed by a
-wavy arrow with a head at each end. Sizes of 32 pixels and less have their own,
+The drawing is a Q ring holding the head of ق, under its two dots, with an arrow
+at its top and a wavy one across its foot. Sizes of 32 pixels and less have their own,
 heavier drawing.
 
 Needs Pillow and librsvg (Debian: python3-pil, gir1.2-rsvg-2.0). Run from
@@ -26,6 +26,32 @@ DRAWINGS = {
 }
 SCALE = 8  # drawn larger, then reduced
 
+ROOT = ASSETS.parent.parent.parent
+# The icon in the bar says the language typed: blue to teal for Arabic, brick
+# red for English, grey while paused.
+TRAY = {
+    "ar": ("#0561FF", "#0398E0", "#03C2B2"),
+    "en": ("#A93622", "#BC4A31", "#D16344"),
+    "paused": ("#6B7280", "#7C828D", "#9097A1"),
+}
+# Every size Windows asks of the bar, up to 200%.
+TRAY_SIZES = (16, 20, 24, 32)
+
+
+def recoloured(svg, colours):
+    for old, new in zip(TRAY["ar"], colours):
+        svg = svg.replace(old, new)
+    return svg
+
+
+def tray():
+    drawing = (ASSETS / "qallap-24.svg").read_text(encoding="utf-8")
+    for name, colours in TRAY.items():
+        svg = recoloured(drawing, colours)
+        (ROOT / "linux/extension" / f"tray-{name}.svg").write_text(svg, encoding="utf-8")
+        pixels = b"".join(render(svg, size).tobytes() for size in TRAY_SIZES)
+        (ASSETS / f"tray-{name}.rgba").write_bytes(pixels)
+
 
 def render(svg, size):
     big = size * SCALE
@@ -38,6 +64,7 @@ def render(svg, size):
 
 
 def main():
+    tray()
     images = [
         render((ASSETS / name).read_text(encoding="utf-8"), size)
         for name, sizes in DRAWINGS.items()

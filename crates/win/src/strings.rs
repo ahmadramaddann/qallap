@@ -117,6 +117,7 @@ pub enum Text {
     Copied,
     Share,
     Shared,
+    ShareEdit,
     KeysPause,
     KeysCycle,
     KeysAdd,
@@ -137,7 +138,7 @@ pub enum Text {
 }
 
 #[cfg(test)]
-const TEXTS: [Text; 50] = [
+const TEXTS: [Text; 51] = [
     Text::YouType,
     Text::YouGet,
     Text::Name,
@@ -171,6 +172,7 @@ const TEXTS: [Text; 50] = [
     Text::Copied,
     Text::Share,
     Text::Shared,
+    Text::ShareEdit,
     Text::KeysPause,
     Text::KeysCycle,
     Text::KeysAdd,
@@ -238,6 +240,10 @@ pub fn say(text: Text, lang: Lang) -> &'static str {
         Text::Share => (
             "انسخ رسالة لمشاركة البرنامج",
             "Copy a message to share Qallap",
+        ),
+        Text::ShareEdit => (
+            "رسالة المشاركة، عدّلها كما تحب قبل نسخها:",
+            "The message for friends. Change it as you like, then copy it:",
         ),
         Text::Shared => (
             "نُسخت، فالصقها في واتساب أو غيره",

@@ -11,10 +11,16 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::UI::Controls::{DRAWITEMSTRUCT, ODS_FOCUS, ODS_NOFOCUSRECT, ODS_SELECTED};
 
 use super::scale;
-use crate::layouts::badge_colour;
 use crate::util;
 
 const WHITE: COLORREF = COLORREF(0x00FF_FFFF);
+
+/// The program's blue to teal, `along` of a hundred of the way.
+fn blue_to_teal(along: i32) -> [u8; 3] {
+    let mix = f64::from(along.clamp(0, 99)) / 99.0;
+    [(40.0, 10.0), (97.0, 165.0), (236.0, 149.0)]
+        .map(|(from, to): (f64, f64)| (from + (to - from) * mix).round() as u8)
+}
 
 /// Draws the button of `item` with `label` on it. `rtl` for a mirrored window.
 pub fn draw(item: &DRAWITEMSTRUCT, label: &str, rtl: bool, dpi: u32) {
@@ -34,8 +40,7 @@ pub fn draw(item: &DRAWITEMSTRUCT, label: &str, rtl: bool, dpi: u32) {
             let along = x * 100 / width.max(1);
             // A mirrored window draws from the right: blue stays on the left.
             let along = if rtl { 99 - along } else { along };
-            let [_, mut red, mut green, mut blue] =
-                badge_colour(along, along, 100, false).to_be_bytes();
+            let [mut red, mut green, mut blue] = blue_to_teal(along);
             if state & ODS_SELECTED.0 != 0 {
                 [red, green, blue] = [red, green, blue].map(|c| c - c / 5);
             }

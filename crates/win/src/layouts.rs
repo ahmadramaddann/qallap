@@ -193,30 +193,6 @@ pub fn glyph(layout: Option<LayoutId>, last: char) -> char {
     }
 }
 
-/// How solid the pixel at `x`, `y` of a filled circle of width `size` is.
-pub fn circle_alpha(x: i32, y: i32, size: i32) -> u32 {
-    // In half pixels, so that the centre is a whole number.
-    let (dx, dy) = (2 * x + 1 - size, 2 * y + 1 - size);
-    let outside = f64::from(dx * dx + dy * dy).sqrt() - f64::from(size);
-    ((0.5 - outside / 2.0).clamp(0.0, 1.0) * 255.0) as u32
-}
-
-/// The colour, as 0x00RRGGBB, at `x`, `y` of the badge of width `size`: the
-/// program icon's blue to teal from corner to corner, or grey when paused.
-pub fn badge_colour(x: i32, y: i32, size: i32, paused: bool) -> u32 {
-    const BLUE: [f64; 3] = [40.0, 97.0, 236.0];
-    const TEAL: [f64; 3] = [10.0, 165.0, 149.0];
-    if paused {
-        return 0x0080_8080;
-    }
-    // From the top left corner to the bottom right one; both ends stay plain.
-    let along = f64::from(x + y + 1) / f64::from(2 * size);
-    let mix = ((along - 0.08) / 0.84).clamp(0.0, 1.0);
-    BLUE.iter().zip(TEAL).fold(0, |colour, (&from, to)| {
-        (colour << 8) | (from + (to - from) * mix).round() as u32
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use qallap_core::engine::LayoutId;
@@ -226,21 +202,6 @@ mod tests {
     const A: LayoutId = LayoutId(1);
     const B: LayoutId = LayoutId(2);
     const C: LayoutId = LayoutId(3);
-
-    #[test]
-    fn the_icon_is_a_circle() {
-        assert_eq!(circle_alpha(16, 16, 32), 255);
-        assert_eq!(circle_alpha(0, 0, 32), 0);
-        assert_eq!(circle_alpha(31, 31, 32), 0);
-        assert!(circle_alpha(16, 0, 32) > 200);
-    }
-
-    #[test]
-    fn the_badge_runs_from_blue_to_teal() {
-        assert_eq!(badge_colour(0, 0, 32, false), 0x0028_61EC);
-        assert_eq!(badge_colour(31, 31, 32, false), 0x000A_A595);
-        assert_eq!(badge_colour(31, 31, 32, true), 0x0080_8080);
-    }
 
     #[test]
     fn the_icon_letter_follows_the_layout() {

@@ -96,14 +96,29 @@ export function aboutPage(app) {
     const share = new Gtk.Button({child: words, halign: Gtk.Align.CENTER, margin_top: 12});
     share.add_css_class('qallap-share');
     share.update_property([Gtk.AccessibleProperty.LABEL], [say('share')]);
-    share.connect('clicked', () => copy(app.arabic ? offers.share.ar : offers.share.en));
+    const usual = (app.arabic ? offers.share.ar : offers.share.en).replaceAll('\r\n', '\n');
+    const message = new Gtk.TextView({
+        wrap_mode: Gtk.WrapMode.WORD_CHAR,
+        top_margin: 8, bottom_margin: 8, left_margin: 10, right_margin: 10,
+    });
+    message.buffer.text = usual;
+    message.update_property([Gtk.AccessibleProperty.LABEL], [say('shareEdit')]);
+    const frame = new Gtk.ScrolledWindow({child: message, height_request: 180});
+    frame.add_css_class('card');
+    share.connect('clicked', () => {
+        // An emptied box gets the usual message back.
+        if (!message.buffer.text.trim())
+            message.buffer.text = usual;
+        copy(message.buffer.text);
+    });
     const links = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, margin_top: 6});
     for (const [name, url] of [['project', app.url], ['issues', `${app.url}/issues`]])
         links.append(new Gtk.LinkButton({uri: url, label: say(name), halign: Gtk.Align.CENTER}));
     const rows = new Adw.PreferencesGroup();
     rows.add(contact);
     rows.add(links);
-    const sharing = new Adw.PreferencesGroup();
+    const sharing = new Adw.PreferencesGroup({description: say('shareEdit')});
+    sharing.add(frame);
     sharing.add(share);
     page.add(about);
     page.add(rows);

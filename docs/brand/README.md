@@ -13,19 +13,24 @@ from these files.
 
 ## The mark
 
-A Q ring holds the head of ق, under its two dots, crossed by a wavy arrow with a head at
-each end: it flips both ways.
+A Q ring holds the head of ق, under its two dots: the ring's top ends in an arrow
+pointing right, and a wavy arrow points left across its foot. It flips both ways.
+Drawn from the author's picture of 29 December 2026.
 
 | File | Use |
 |---|---|
 | `icon.svg` | The program icon, above 32 px |
 | `icon-small.svg` | 32 px and below (heavier lines, wider gap) |
+| `mark.svg` | The coloured mark alone |
 | `mark-white.svg` | The mark alone, on the gradient or a dark ground |
 | `symbolic.svg` | One colour, for a desktop that recolours icons |
 | `logo-for-light.svg`, `logo-for-dark.svg` | The icon with the name |
 | `tokens.json` | Colours and fonts, in the design tokens format |
 
 ## Colours
+
+The mark runs from `#0561FF` through `#0398E0` to `#03C2B2`, on a `#F8FAFC` tile. The
+colours below are for everything else.
 
 | Name | Value | Use |
 |---|---|---|
@@ -36,6 +41,12 @@ each end: it flips both ways.
 | paused | `#808080` | Tray badge while paused |
 
 White on teal is about 3:1, enough for large marks and not for small text.
+
+## In the bar
+
+The icon in the Windows notification area and the Ubuntu top bar is the program icon.
+Its colour says the language being typed: blue to teal for Arabic, brick red
+(`#A93622` to `#D16344`) for English, grey while paused. `scripts/icon.py` draws all three.
 
 ## Type
 
@@ -59,6 +70,5 @@ font (Segoe UI) stays. The logo files hold outlines, so no font needs installing
 
 ## Changing the brand
 
-Change the files here and the program's copies (`crates/win/assets`, the tray colours in
-`crates/win/src/layouts.rs`) in one pull request, then rebuild the `.ico` with
+Change the files here and the program's copies (`crates/win/assets`) in one pull request, then rebuild the `.ico` with
 `scripts/icon.py`. See [HANDOFF.md](HANDOFF.md).

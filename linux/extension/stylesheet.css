@@ -1,0 +1,9 @@
+/* The icon in the top bar. Its colour says the language typed. */
+.qallap-tray-ar, .qallap-tray-en, .qallap-tray-paused {
+    width: 18px;
+    height: 18px;
+    background-size: contain;
+}
+.qallap-tray-ar { background-image: url("tray-ar.svg"); }
+.qallap-tray-en { background-image: url("tray-en.svg"); }
+.qallap-tray-paused { background-image: url("tray-paused.svg"); }

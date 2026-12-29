@@ -1,4 +1,5 @@
 // The small moving picture above a feature's lines.
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
@@ -7,10 +8,11 @@ import {frame, slowed, STILL} from './prefs-scene.js';
 /** Redrawn this often while on screen. */
 const STEP_MS = 50;
 
+const here = Gio.File.new_for_uri(import.meta.url).get_parent();
+
 export function picture(feature, arabic) {
     const field = new Gtk.Label({hexpand: true});
-    const badge = new Gtk.Label({valign: Gtk.Align.CENTER});
-    badge.add_css_class('qallap-badge');
+    const badge = new Gtk.Image({pixel_size: 40, valign: Gtk.Align.CENTER});
     const top = new Gtk.Box({spacing: 12});
     top.append(field);
     top.append(badge);
@@ -33,8 +35,8 @@ export function picture(feature, arabic) {
         shown = same;
         field.label = next.text;
         field.css_classes = next.selected ? ['qallap-field', 'marked'] : ['qallap-field'];
-        badge.label = next.letter;
-        badge.opacity = next.paused ? 0.35 : 1;
+        const name = next.paused ? 'paused' : next.letter === 'Q' ? 'en' : 'ar';
+        badge.file = here.get_child(`tray-${name}.svg`).get_path();
         for (let key = keys.get_first_child(); key; key = keys.get_first_child())
             keys.remove(key);
         for (const {label, down} of next.caps) {

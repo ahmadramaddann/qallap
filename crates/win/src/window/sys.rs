@@ -99,6 +99,9 @@ const ID_COPY_MAIL: i32 = 134;
 const ID_SUGGEST: i32 = 135;
 const ID_SHARE: i32 = 136;
 const ID_KEYS_DEFAULTS: i32 = 137;
+/// The message for friends, to be changed before it is copied.
+const ID_SHARE_LABEL: i32 = 138;
+const ID_SHARE_TEXT: i32 = 139;
 /// For each of [`keys::OTHERS`]: its label, box and button.
 const OTHER_KEYS: [(i32, i32, i32); 4] = [
     (140, 141, 142),
@@ -114,7 +117,14 @@ const PICTURE_TIMER: usize = 2;
 const PICTURE_MS: u32 = 40;
 
 /// What only the third page shows.
-const ABOUT_PAGE: [i32; 4] = [ID_ABOUT, ID_ISSUES, ID_COPY_MAIL, ID_SHARE];
+const ABOUT_PAGE: [i32; 6] = [
+    ID_ABOUT,
+    ID_ISSUES,
+    ID_COPY_MAIL,
+    ID_SHARE_LABEL,
+    ID_SHARE_TEXT,
+    ID_SHARE,
+];
 const KEYS_PAGE: [i32; 23] = [
     140,
     141,
@@ -162,7 +172,7 @@ const SHORTCUTS_PAGE: [i32; 13] = [
 ];
 
 /// Every control, in the order Tab visits them.
-const CONTROLS: [i32; 49] = [
+const CONTROLS: [i32; 51] = [
     ID_WORD_LABEL,
     ID_WORD,
     ID_WORD_OWN,
@@ -194,6 +204,8 @@ const CONTROLS: [i32; 49] = [
     ID_ABOUT,
     ID_ISSUES,
     ID_COPY_MAIL,
+    ID_SHARE_LABEL,
+    ID_SHARE_TEXT,
     ID_SHARE,
     ID_STICKY_NOTE,
     ID_STICKY,
@@ -767,6 +779,13 @@ fn switch_language(window: HWND) {
         }
     }
     let typed = [ID_NAME, ID_OUTPUT, ID_TRY_BOX].map(|id| (id, get_text(window, id)));
+    // The message for friends follows the language unless it was changed.
+    let was = match lang {
+        Lang::Arabic => Lang::English,
+        Lang::English => Lang::Arabic,
+    };
+    let changed = Some(get_text(window, ID_SHARE_TEXT))
+        .filter(|message| *message != strings::share_message(was));
     let chosen = selected(window);
     let mut at = RECT::default();
     // SAFETY: the window is ours; it is gone before the new one is made.
@@ -786,6 +805,9 @@ fn switch_language(window: HWND) {
         }
         for (id, text) in typed {
             set_text(window, id, &text);
+        }
+        if let Some(message) = changed {
+            set_text(window, ID_SHARE_TEXT, &message);
         }
         focus(window, ID_LANGUAGE);
     }
@@ -1034,6 +1056,17 @@ fn add_controls(window: HWND, lang: Lang) -> windows::core::Result<()> {
     for id in [ID_ISSUES, ID_COPY_MAIL] {
         child(window, w!("BUTTON"), id, WS_TABSTOP, flat)?;
     }
+    // Before its box, which screen readers name by it.
+    child(window, w!("STATIC"), ID_SHARE_LABEL, plain, flat)?;
+    child(
+        window,
+        w!("EDIT"),
+        ID_SHARE_TEXT,
+        WS_TABSTOP
+            | WS_VSCROLL
+            | WINDOW_STYLE((ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN) as u32),
+        WS_EX_CLIENTEDGE,
+    )?;
     let drawn = WS_TABSTOP | WINDOW_STYLE(BS_OWNERDRAW as u32);
     child(window, w!("BUTTON"), ID_SHARE, drawn, flat)?;
     child(window, w!("STATIC"), ID_STICKY_NOTE, plain, flat)?;
@@ -1111,6 +1144,8 @@ fn add_controls(window: HWND, lang: Lang) -> windows::core::Result<()> {
         (ID_ISSUES, strings::say(Text::OpenIssues, lang)),
         (ID_COPY_MAIL, strings::say(Text::CopyMail, lang)),
         (ID_SHARE, strings::say(Text::Share, lang)),
+        (ID_SHARE_LABEL, strings::say(Text::ShareEdit, lang)),
+        (ID_SHARE_TEXT, &strings::share_message(lang)),
         (ID_KEYS_DEFAULTS, strings::say(Text::KeysDefaults, lang)),
         (ID_WORD_LABEL, strings::say(Text::KeysWord, lang)),
         (ID_WORD_USE, strings::say(Text::KeysUse, lang)),
@@ -1449,7 +1484,13 @@ fn command(window: HWND, id: i32) {
         }
         ID_SHARE => {
             let lang = STATE.with_borrow(|state| state.lang);
-            crate::clipboard::set_text(&strings::share_message(lang));
+            let mut message = get_text(window, ID_SHARE_TEXT);
+            // An emptied box gets the usual message back.
+            if message.trim().is_empty() {
+                message = strings::share_message(lang);
+                set_text(window, ID_SHARE_TEXT, &message);
+            }
+            crate::clipboard::set_text(&message);
             set_text(window, ID_SHARE, strings::say(Text::Shared, lang));
         }
         ID_KEYS_DEFAULTS => {
@@ -1610,17 +1651,28 @@ fn arrange(window: HWND) {
     let top = margin + button + gap;
     place(ID_LIST, margin, top, width, (labels - gap - top).max(0));
     place(ID_SUBTABS, margin, top, width, button);
-    let about = (11 * line).min(try_label - (top + gap) - 2 * (button + gap));
+    let about = px(210);
     place(ID_ABOUT, margin, top + gap, width, about);
     let contact = top + gap + about;
     let both = margin + (width - px(450) - gap) / 2;
     place(ID_ISSUES, both, contact, px(250), button);
     place(ID_COPY_MAIL, both + px(250) + gap, contact, px(200), button);
     let share = width.min(px(400));
+    // The message takes what is left above its button, at the bottom.
+    let share_top = area.bottom - margin - px(44);
+    let said = contact + button + gap;
+    place(ID_SHARE_LABEL, margin, said, width, line);
+    place(
+        ID_SHARE_TEXT,
+        margin,
+        said + line,
+        width,
+        (share_top - gap - said - line).max(px(48)),
+    );
     place(
         ID_SHARE,
         margin + (width - share) / 2,
-        contact + button + 2 * gap,
+        share_top,
         share,
         px(44),
     );

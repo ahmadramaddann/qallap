@@ -14,6 +14,7 @@ mod help;
 #[cfg(windows)]
 mod hook;
 mod layouts;
+mod mark;
 mod paths;
 #[cfg(test)]
 #[path = "../res.rs"]

@@ -77,6 +77,8 @@ const TEXT = {
     copied: ['نُسخ', 'Copied'],
     project: ['صفحة البرنامج في GitHub', 'Qallap on GitHub'],
     issues: ['افتح صفحة الملاحظات في GitHub', 'Open the feedback page on GitHub'],
+    shareEdit: ['رسالة المشاركة، عدّلها كما تحب قبل نسخها',
+        'The message for friends. Change it as you like, then copy it'],
     share: ['انسخ رسالة لمشاركة البرنامج', 'Copy a message to share Qallap'],
 };
 
