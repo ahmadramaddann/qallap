@@ -31,7 +31,12 @@ export function frame(feature, arabic, ms, date) {
         out.selected = !done && ms >= 800;
         out.letter = done ? 'ق' : 'Q';
     } else if (feature === 'shortcutsFeature') {
-        out.caps = [cap(arabic ? 'مسافة' : 'Space', pressed(ms, 1400))];
+        // What is typed, key by key.
+        out.caps = [
+            cap('=', pressed(ms, 500)),
+            cap('d', pressed(ms, 900)),
+            cap(arabic ? 'مسافة' : 'Space', pressed(ms, 1400)),
+        ];
         out.text = ms < 500 ? '' : ms < 900 ? '=' : ms < 1650 ? '=d' : `${date} `;
     } else {
         const tapped = pressed(ms, 1000) || pressed(ms, 2800);

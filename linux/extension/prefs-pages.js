@@ -99,7 +99,7 @@ export function aboutPage(app) {
     share.connect('clicked', () => copy(app.arabic ? offers.share.ar : offers.share.en));
     const links = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, margin_top: 6});
     for (const [name, url] of [['project', app.url], ['issues', `${app.url}/issues`]])
-        links.append(new Gtk.LinkButton({uri: url, label: say(name), halign: Gtk.Align.START}));
+        links.append(new Gtk.LinkButton({uri: url, label: say(name), halign: Gtk.Align.CENTER}));
     const rows = new Adw.PreferencesGroup();
     rows.add(contact);
     rows.add(links);

@@ -25,6 +25,35 @@ pub fn needs_pacing(class: &str) -> bool {
     class == "Notepad"
 }
 
+/// Whether the new text is put into this window by pasting it. Characters typed
+/// one by one still go missing or repeat in the Notepad of Windows 11, and Word
+/// changes them as they arrive.
+pub fn needs_pasting(class: &str, replacement: &Replacement) -> bool {
+    let long = replacement.text.chars().nth(1).is_some();
+    long && match class {
+        "Notepad" => true,
+        // In Word only over a selection; its last word is typed as before.
+        "OpusApp" => replacement.erase == 0,
+        _ => false,
+    }
+}
+
+/// Shift+Insert: paste, whatever the layout.
+pub fn plan_insert() -> [Out; 4] {
+    let key = |vk, extended, down| Out::Key {
+        vk,
+        scan: 0,
+        extended,
+        down,
+    };
+    [
+        key(VK_LSHIFT, false, true),
+        key(VK_INSERT, true, true),
+        key(VK_INSERT, true, false),
+        key(VK_LSHIFT, false, false),
+    ]
+}
+
 /// One event to send.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Out {
@@ -341,6 +370,16 @@ mod tests {
         assert_eq!(pieces.concat(), plan_replace(&whole));
         assert!(needs_pacing("Notepad"));
         assert!(!needs_pacing("Chrome_WidgetWin_1"));
+    }
+
+    #[test]
+    fn notepad_and_word_are_pasted_into() {
+        assert!(needs_pasting("Notepad", &replacement(0, "ab")));
+        assert!(needs_pasting("Notepad", &replacement(5, "ab")));
+        assert!(needs_pasting("OpusApp", &replacement(0, "ab")));
+        assert!(!needs_pasting("OpusApp", &replacement(5, "ab")));
+        assert!(!needs_pasting("Notepad", &replacement(1, "a")));
+        assert!(!needs_pasting("Chrome_WidgetWin_1", &replacement(0, "ab")));
     }
 
     /// A bare Enter would send a half-written chat message.
