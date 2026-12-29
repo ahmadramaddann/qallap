@@ -276,8 +276,9 @@ fn fill(window: HWND) {
     for (row, &(name, text)) in shown.items.iter().enumerate() {
         let at = first(group) + row;
         let (ticked, taken) = STATE.with_borrow(|state| (state.ticked[at], state.taken[at]));
-        let mut text = util::wide(text);
-        // The mark keeps "=@g" the right way round in Arabic.
+        // The mark keeps "/clear" and "=@g" the right way round in Arabic.
+        let lead = if text.is_ascii() { "\u{200E}" } else { "" };
+        let mut text = util::wide(&format!("{lead}{text}"));
         let mark = if name.is_ascii() { "\u{200E}" } else { "" };
         let typed = if taken {
             format!("{mark}={name} ({})", strings::say(Text::AlreadyAdded, lang))

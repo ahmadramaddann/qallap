@@ -512,10 +512,10 @@ pub fn help_lines(feature: Feature, options: &Options, lang: Lang) -> Vec<String
         (Feature::PasteLines, true) => vec![
             "انسخ بالترتيب ما تحتاجه، ثم الصقه كله دون أن ترجع إليه.".to_owned(),
             format!(
-                "وأنت ممسك بـ Ctrl وAlt وShift اضغط Enter: {} يضيف المنسوخ في سطر جديد.",
+                "{} يضيف المنسوخ في سطر جديد.",
                 combination(options.paste.add_line)
             ),
-            "كل ضغطة تأتي بالذي نُسخ قبله: الأحدث أولًا.".to_owned(),
+            "أعد الضغطة فيأتي الذي نُسخ قبله: الأحدث أولًا.".to_owned(),
         ],
         (Feature::PasteLines, false) => vec![
             "Copy what you need one after another, then paste it all without going back."

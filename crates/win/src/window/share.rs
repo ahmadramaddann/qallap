@@ -54,7 +54,7 @@ pub fn draw(item: &DRAWITEMSTRUCT, label: &str, rtl: bool, dpi: u32) {
         let icon = px(20);
         let top = at.top + (height - icon) / 2;
         heart(dc, at.left + px(18), top, icon);
-        bubble(dc, at.right - px(18) - icon, top, icon, dpi);
+        bubble(dc, at.right - px(18) - icon, top, icon, rtl, dpi);
 
         let mut text = util::wide(label);
         let end = text.len() - 1;
@@ -109,7 +109,14 @@ fn heart(dc: HDC, left: i32, top: i32, size: i32) {
     }
 }
 
-fn bubble(dc: HDC, left: i32, top: i32, size: i32, dpi: u32) {
+/// A mirrored window would turn the telephone back to front, so there it is
+/// drawn mirrored to begin with.
+fn bubble(dc: HDC, left: i32, top: i32, size: i32, rtl: bool, dpi: u32) {
+    let way = |at: &[(i32, i32)]| {
+        let across = |x| if rtl { 20 - x } else { x };
+        let at: Vec<(i32, i32)> = at.iter().map(|&(x, y)| (across(x), y)).collect();
+        points(left, top, size, &at)
+    };
     let tail = [(3, 14), (1, 19), (7, 17)];
     let telephone = [
         (6, 6),
@@ -121,14 +128,22 @@ fn bubble(dc: HDC, left: i32, top: i32, size: i32, dpi: u32) {
         (14, 13),
         (14, 15),
     ];
+    let [from, to] = [(1, 0), (20, 19)];
+    let round = way(&[from, to]);
     // SAFETY: the device context is the caller's; the pen is deleted here.
     unsafe {
         let pen = CreatePen(PS_SOLID, scale(2, dpi), WHITE);
         let old_pen = SelectObject(dc, pen.into());
         let old_brush = SelectObject(dc, GetStockObject(NULL_BRUSH));
-        let _ = Ellipse(dc, left + size / 20, top, left + size, top + size * 19 / 20);
-        let _ = Polyline(dc, &points(left, top, size, &tail));
-        let _ = Polyline(dc, &points(left, top, size, &telephone));
+        let _ = Ellipse(
+            dc,
+            round[0].x.min(round[1].x),
+            round[0].y,
+            round[0].x.max(round[1].x),
+            round[1].y,
+        );
+        let _ = Polyline(dc, &way(&tail));
+        let _ = Polyline(dc, &way(&telephone));
         SelectObject(dc, old_brush);
         SelectObject(dc, old_pen);
         let _ = DeleteObject(pen.into());
