@@ -94,6 +94,10 @@
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/paste-night.gif"><img src="docs/media/paste.gif" alt="رسم توضيحي: Ctrl وAlt مع V مرة بعد مرة يلصق المنسوخات من الأحدث إلى الأقدم" width="640"></picture></p>
 
+**كل منسوخ في سطر جديد:** انسخ ما تحتاجه واحدًا بعد واحد، ثم أبقِ Ctrl وAlt وShift واضغط Enter مرة بعد مرة، فيُلصق كلٌّ في سطر، الأحدث أولًا.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/paste-lines-night.gif"><img src="docs/media/paste-lines.gif" alt="رسم توضيحي: نسخ ثلاثة نصوص بالترتيب ثم لصقها بـ Ctrl وAlt وShift مع Enter، كلٌّ في سطر، الأحدث أولًا" width="640"></picture></p>
+
 ## <picture><img src="docs/media/icons/window.svg" alt="" width="26" height="26"></picture>&nbsp;النافذة والإيقاف المؤقت
 
 انقر أيقونة قلّاب (الدائرة قرب الساعة) بالزر الأيسر:

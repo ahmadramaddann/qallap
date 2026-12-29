@@ -4,6 +4,7 @@ import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
 import {load, save} from './prefs-files.js';
+import {picture} from './prefs-picture.js';
 import {button, line, tryGroup} from './prefs-widgets.js';
 
 const FEATURES = [
@@ -13,7 +14,7 @@ const FEATURES = [
     ['pause', 'tryPause'],
 ];
 
-export function howToPage({words}) {
+export function howToPage({words, arabic}) {
     const {say, lines} = words;
     const page = new Adw.PreferencesPage({
         name: 'how-to', title: say('howTo'), icon_name: 'help-about-symbolic',
@@ -21,6 +22,7 @@ export function howToPage({words}) {
     const stack = new Gtk.Stack();
     for (const [feature] of FEATURES) {
         const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12});
+        box.append(picture(feature, arabic));
         for (const text of lines(feature))
             box.append(line(text));
         stack.add_titled(box, feature, say(feature));
@@ -86,16 +88,25 @@ export function aboutPage(app) {
     };
     const contact = new Adw.ActionRow({title: say('contact'), subtitle: offers.mail});
     contact.add_suffix(button(say('copy'), () => copy(offers.mail)));
-    const share = new Adw.ActionRow({title: say('share')});
-    share.add_suffix(button(say('copy'), () => copy(app.arabic ? offers.share.ar : offers.share.en)));
+    // A heart and a speech bubble on either side of the words.
+    const words = new Gtk.Box({spacing: 10});
+    words.append(new Gtk.Label({label: '♥'}));
+    words.append(new Gtk.Label({label: say('share')}));
+    words.append(new Gtk.Image({icon_name: 'chat-message-new-symbolic'}));
+    const share = new Gtk.Button({child: words, halign: Gtk.Align.CENTER, margin_top: 12});
+    share.add_css_class('qallap-share');
+    share.update_property([Gtk.AccessibleProperty.LABEL], [say('share')]);
+    share.connect('clicked', () => copy(app.arabic ? offers.share.ar : offers.share.en));
     const links = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, margin_top: 6});
     for (const [name, url] of [['project', app.url], ['issues', `${app.url}/issues`]])
         links.append(new Gtk.LinkButton({uri: url, label: say(name), halign: Gtk.Align.START}));
     const rows = new Adw.PreferencesGroup();
     rows.add(contact);
-    rows.add(share);
     rows.add(links);
+    const sharing = new Adw.PreferencesGroup();
+    sharing.add(share);
     page.add(about);
     page.add(rows);
+    page.add(sharing);
     return {page, group: general};
 }

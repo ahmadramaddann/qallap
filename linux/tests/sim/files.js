@@ -17,6 +17,12 @@ function check(right, what) {
         throw new Error(what);
 }
 
+const {frame, slowed} = await import(`file://${modules}/prefs-scene.js`);
+const word = ms => frame('fixWord', false, ms, '').text;
+check(word(0) === 'lvpfh' && word(2000) === 'مرحبا', 'the pictured word');
+check(word(4500 + 2000) === 'مرحبا', 'the picture repeats');
+check(slowed(3000) === 2000, 'one and a half times slower');
+
 check(GLib.get_user_config_dir() === GLib.getenv('XDG_CONFIG_HOME'), 'not the test folder');
 check(load('shortcuts.txt') === '', 'no file');
 

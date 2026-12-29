@@ -12,6 +12,7 @@ import {Logic} from './prefs-core.js';
 import {load, save} from './prefs-files.js';
 import {aboutPage, howToPage} from './prefs-pages.js';
 import {ShortcutsPage} from './prefs-shortcuts.js';
+import {loadStyle} from './prefs-style.js';
 import {words} from './prefs-text.js';
 import {button} from './prefs-widgets.js';
 
@@ -90,6 +91,7 @@ export default class QallapPreferences extends ExtensionPreferences {
             });
         };
 
+        loadStyle(window);
         window.set_default_size(640, 700);
         build();
 

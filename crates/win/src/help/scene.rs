@@ -30,14 +30,18 @@ pub struct Frame {
     pub paused: bool,
 }
 
-/// How many times slower than the times below the pictures are played.
-pub const SLOWER: u64 = 3;
+/// Where in the times below a picture is after `ms` on screen: it plays one
+/// and a half times slower.
+pub fn slowed(ms: u64) -> u64 {
+    ms * 2 / 3
+}
 
 /// How long one round of a feature's animation takes, before slowing.
 pub fn period_ms(feature: Feature) -> u32 {
     match feature {
         Feature::FixWord | Feature::Shortcuts | Feature::Pause => 4500,
         Feature::Selection | Feature::Paste => 5000,
+        Feature::PasteLines => 6000,
     }
 }
 
@@ -98,6 +102,23 @@ pub fn frame(feature: Feature, options: &Options, lang: Lang, now: LocalTime, ms
             }
             .to_owned();
         }
+        Feature::PasteLines => {
+            let held = (600..5000).contains(&ms);
+            let tapped = [1200, 2600, 4000].iter().any(|&from| pressed(ms, from));
+            frame.caps = hotkey(options.paste.add_line, held, tapped);
+            // Each press adds the next older copy on a line of its own.
+            let lines = match lang {
+                Lang::Arabic => ["بياناتي:", "0100 555", "١٢ شارع الورود", "أحمد"],
+                Lang::English => ["My details:", "555 0100", "12 Rose Street", "Ahmad"],
+            };
+            let shown = match ms {
+                0..1350 => 1,
+                1350..2750 => 2,
+                2750..4150 => 3,
+                _ => 4,
+            };
+            frame.text = lines[..shown].join("\n");
+        }
         Feature::Pause => {
             let tapped = pressed(ms, 1000) || pressed(ms, 2800);
             frame.caps = hotkey(options.pause, tapped, tapped);
@@ -115,6 +136,7 @@ pub fn still(feature: Feature, options: &Options, lang: Lang, now: LocalTime) ->
         Feature::Selection => (800, 2400),
         Feature::Shortcuts => (900, 1650),
         Feature::Paste => (0, 2550),
+        Feature::PasteLines => (0, 4200),
         Feature::Pause => (0, 1300),
     };
     let at = |ms| frame(feature, options, lang, now, ms);
@@ -275,6 +297,25 @@ mod tests {
         assert_eq!(text(2600), "555 0100");
         assert_eq!(down(&usual(Feature::Paste, 700)), ["Ctrl", "Alt"]);
         assert_eq!(down(&usual(Feature::Paste, 1050)), ["Ctrl", "Alt", "V"]);
+    }
+
+    #[test]
+    fn each_press_adds_an_older_copy_on_its_own_line() {
+        let lines = |ms| usual(Feature::PasteLines, ms).text.lines().count();
+        assert_eq!(
+            [0, 1500, 3000, 4500].map(lines),
+            [1, 2, 3, 4],
+            "the heading, then a line a press"
+        );
+        assert_eq!(
+            down(&usual(Feature::PasteLines, 1250)),
+            ["Ctrl", "Alt", "Shift", "Enter"]
+        );
+    }
+
+    #[test]
+    fn a_picture_plays_one_and_a_half_times_slower() {
+        assert_eq!(slowed(3000), 2000);
     }
 
     #[test]

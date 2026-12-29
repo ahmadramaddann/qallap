@@ -84,6 +84,10 @@ mod ask;
 #[cfg(windows)]
 mod canvas;
 #[cfg(windows)]
+mod share;
+#[cfg(windows)]
+mod suggest;
+#[cfg(windows)]
 mod sys;
 #[cfg(windows)]
 pub use sys::{handle_message, may_close, set_layouts, set_options, show, tick};

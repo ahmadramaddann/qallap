@@ -92,6 +92,10 @@ Word and Excel use Ctrl + Alt + V for Paste Special. To change the key or turn t
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/paste-en-night.gif"><img src="docs/media/paste-en.gif" alt="Illustration: Ctrl and Alt with V again and again pastes copies from newest to oldest" width="640"></picture></p>
 
+**Each copy on a new line:** copy what you need one after another, then hold Ctrl, Alt and Shift and press Enter again and again: each goes on its own line, newest first.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/paste-lines-en-night.gif"><img src="docs/media/paste-lines-en.gif" alt="Illustration: three texts copied one after another, then pasted with Ctrl, Alt, Shift and Enter, each on its own line, newest first" width="640"></picture></p>
+
 ## <picture><img src="docs/media/icons/window.svg" alt="" width="26" height="26"></picture>&nbsp;The window and pausing
 
 Left click the Qallap icon (the circle near the clock):

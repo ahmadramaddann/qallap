@@ -35,28 +35,26 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, BS_OWNERDRAW, CB_ADDSTRING, CB_DELETESTRING, CB_GETCURSEL, CB_INSERTSTRING,
-    CB_SETCURSEL, CBN_SELCHANGE, CBS_DROPDOWNLIST, CreatePopupMenu, CreateWindowExW,
-    DefWindowProcW, DestroyMenu, DestroyWindow, ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE,
-    ES_WANTRETURN, GetClientRect, GetCursorPos, GetDlgItem, GetNextDlgTabItem, GetWindowRect,
-    GetWindowTextLengthW, GetWindowTextW, HMENU, IDC_ARROW, IDCANCEL, IDOK, IsChild,
-    IsDialogMessageW, IsIconic, IsWindowVisible, KillTimer, LoadCursorW, LoadIconW, MF_CHECKED,
-    MF_GRAYED, MF_POPUP, MF_STRING, MINMAXINFO, MSG, RegisterClassW, SPI_GETCLIENTAREAANIMATION,
-    SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetForegroundWindow, SetTimer,
-    SetWindowPos, SetWindowTextW, ShowWindow, SystemParametersInfoW, TPM_LAYOUTRTL, TPM_NONOTIFY,
-    TPM_RETURNCMD, TrackPopupMenu, WA_INACTIVE, WINDOW_EX_STYLE, WINDOW_STYLE, WM_ACTIVATE,
-    WM_CLOSE, WM_COMMAND, WM_DESTROY, WM_DPICHANGED, WM_DRAWITEM, WM_GETMINMAXINFO, WM_NEXTDLGCTL,
-    WM_NOTIFY, WM_SETFOCUS, WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE, WM_TIMER, WNDCLASSW, WS_BORDER,
-    WS_CHILD, WS_EX_CLIENTEDGE, WS_EX_LAYOUTRTL, WS_OVERLAPPEDWINDOW, WS_TABSTOP, WS_VISIBLE,
-    WS_VSCROLL,
+    BS_OWNERDRAW, CB_ADDSTRING, CB_DELETESTRING, CB_GETCURSEL, CB_INSERTSTRING, CB_SETCURSEL,
+    CBN_SELCHANGE, CBS_DROPDOWNLIST, CreateWindowExW, DefWindowProcW, DestroyWindow,
+    ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE, ES_WANTRETURN, GetClientRect, GetCursorPos,
+    GetDlgItem, GetNextDlgTabItem, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, HMENU,
+    IDC_ARROW, IDCANCEL, IDOK, IsChild, IsDialogMessageW, IsIconic, IsWindowVisible, KillTimer,
+    LoadCursorW, LoadIconW, MINMAXINFO, MSG, RegisterClassW, SPI_GETCLIENTAREAANIMATION, SW_HIDE,
+    SW_RESTORE, SW_SHOW, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetForegroundWindow, SetTimer, SetWindowPos,
+    SetWindowTextW, ShowWindow, SystemParametersInfoW, WA_INACTIVE, WINDOW_EX_STYLE, WINDOW_STYLE,
+    WM_ACTIVATE, WM_CLOSE, WM_COMMAND, WM_DESTROY, WM_DPICHANGED, WM_DRAWITEM, WM_GETMINMAXINFO,
+    WM_NEXTDLGCTL, WM_NOTIFY, WM_SETFOCUS, WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE, WM_TIMER,
+    WNDCLASSW, WS_BORDER, WS_CHILD, WS_EX_CLIENTEDGE, WS_EX_LAYOUTRTL, WS_OVERLAPPEDWINDOW,
+    WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR, PWSTR, w};
 
 use super::canvas::{self, Picture};
 use super::keys::{self, Choice, Which};
 use super::{HEIGHT, WIDTH, a11y, ask, fit, unsaved};
-use super::{Tab, animates, keeps_a_name, rows, scale};
+use super::{Tab, animates, keeps_a_name, rows, scale, share, suggest};
 use crate::help::{self, Feature, scene};
 use crate::sticky::{self, Offer};
 use crate::strings::{self, Lang, Text};
@@ -293,6 +291,12 @@ pub fn show(tab: Option<Tab>, lang: Lang) {
     if fresh && create(lang, None).is_err() {
         return;
     }
+    // While the suggestions are open the window behind them takes nothing.
+    if let Some(picker) = suggest::current() {
+        // SAFETY: the window is ours.
+        let _ = unsafe { SetForegroundWindow(picker) };
+        return;
+    }
     let Some(window) = current() else { return };
     show_page(window);
     // SAFETY: the window is ours and exists.
@@ -479,7 +483,7 @@ fn draw_picture(window: HWND) {
     let now = local_time();
     let picture = if effects_on() {
         // SAFETY: no arguments.
-        let ms = unsafe { GetTickCount64() }.saturating_sub(started) / scene::SLOWER;
+        let ms = scene::slowed(unsafe { GetTickCount64() }.saturating_sub(started));
         let ms = (ms % u64::from(scene::period_ms(feature))) as u32;
         Picture::Moving(scene::frame(feature, &options, lang, now, ms))
     } else {
@@ -820,7 +824,10 @@ fn shortcuts_path() -> Option<PathBuf> {
 /// Whether the message was for the window's keyboard use, and is done with.
 pub fn handle_message(message: &MSG) -> bool {
     // SAFETY: the window is ours; the message is valid.
-    current().is_some_and(|window| unsafe { IsDialogMessageW(window, message) }.as_bool())
+    [suggest::current(), current()]
+        .into_iter()
+        .flatten()
+        .any(|window| unsafe { IsDialogMessageW(window, message) }.as_bool())
 }
 
 /// Makes the window, at `at` if it is replacing one.
@@ -1011,9 +1018,11 @@ fn add_controls(window: HWND, lang: Lang) -> windows::core::Result<()> {
     child(window, canvas::CLASS, ID_CANVAS, plain, flat)?;
     child(window, w!("STATIC"), ID_LINES, plain, flat)?;
     child(window, w!("STATIC"), ID_ABOUT, plain, flat)?;
-    for id in [ID_ISSUES, ID_COPY_MAIL, ID_SHARE] {
+    for id in [ID_ISSUES, ID_COPY_MAIL] {
         child(window, w!("BUTTON"), id, WS_TABSTOP, flat)?;
     }
+    let drawn = WS_TABSTOP | WINDOW_STYLE(BS_OWNERDRAW as u32);
+    child(window, w!("BUTTON"), ID_SHARE, drawn, flat)?;
     child(window, w!("STATIC"), ID_STICKY_NOTE, plain, flat)?;
     child(window, w!("BUTTON"), ID_STICKY, WS_TABSTOP, flat)?;
     child(window, w!("SysListView32"), ID_LIST, list, flat)?;
@@ -1374,58 +1383,41 @@ fn open_issues(window: HWND) {
     }
 }
 
-/// The ready shortcuts, a submenu each group, under their button. One chosen is
-/// added as if typed into the boxes; one whose name is in use is ticked.
-fn suggest_menu(window: HWND) {
+/// Opens the window the ready shortcuts are ticked in.
+fn suggest_window(window: HWND) {
     let (loaded, lang) = STATE.with_borrow(|state| (state.loaded.clone(), state.lang));
-    let (Some(loaded), Some(button)) = (loaded, item(window, ID_SUGGEST)) else {
+    if let Some(loaded) = loaded {
+        suggest::open(window, &loaded, lang, DPI.get(), HFONT(FONT.get() as _));
+    }
+}
+
+/// Adds the ticked suggestions to the file in one write. What is typed in the
+/// boxes stays.
+pub(super) fn add_suggestions(picks: &[(&str, &str)]) {
+    let Some(window) = current() else { return };
+    let (loaded, layouts, lang) =
+        STATE.with_borrow(|state| (state.loaded.clone(), state.layouts.clone(), state.lang));
+    let Some(loaded) = loaded else { return };
+    let say = |text| set_text(window, ID_MESSAGE, strings::say(text, lang));
+    let (text, added) = suggestions::add_all(&loaded, picks, layouts.as_ref());
+    if added == 0 {
         return;
+    }
+    let Some(path) = shortcuts_path() else {
+        return say(Text::NotSaved);
     };
-    let mut items = Vec::new();
-    // SAFETY: the menus are ours, the strings outlive each call, and destroying
-    // the menu destroys its submenus.
-    let chosen = unsafe {
-        let Ok(menu) = CreatePopupMenu() else { return };
-        for group in &suggestions::GROUPS {
-            let Ok(sub) = CreatePopupMenu() else { continue };
-            for &(name, text) in group.items {
-                items.push((name, text));
-                let flags = if suggestions::free(&loaded, name, text) {
-                    MF_STRING
-                } else {
-                    MF_STRING | MF_CHECKED | MF_GRAYED
-                };
-                // The mark keeps "=@g" the right way round in Arabic.
-                let mark = if name.is_ascii() { "\u{200E}" } else { "" };
-                let line = HSTRING::from(format!("{text}\t{mark}={name}"));
-                let _ = AppendMenuW(sub, flags, items.len(), &line);
-            }
-            let title = HSTRING::from(group.title(lang == Lang::Arabic));
-            let _ = AppendMenuW(menu, MF_POPUP, sub.0 as usize, &title);
+    match paths::save_shortcuts(&path, &loaded, &text) {
+        Ok(()) => {
+            reload(window);
+            say(Text::Saved);
         }
-        let mut at = RECT::default();
-        let _ = GetWindowRect(button, &mut at);
-        let mut flags = TPM_RETURNCMD | TPM_NONOTIFY;
-        if lang == Lang::Arabic {
-            flags |= TPM_LAYOUTRTL;
+        Err(paths::SaveError::Changed) => {
+            reload(window);
+            say(Text::Changed);
         }
-        let chosen = TrackPopupMenu(menu, flags, at.left, at.bottom, None, window, None);
-        let _ = DestroyMenu(menu);
-        chosen.0
-    };
-    let Some(&(name, text)) = usize::try_from(chosen)
-        .ok()
-        .and_then(|id| items.get(id.checked_sub(1)?))
-    else {
-        return;
-    };
-    // What was half typed in the boxes comes back afterwards.
-    let typed = (get_text(window, ID_NAME), get_text(window, ID_OUTPUT));
-    set_text(window, ID_NAME, name);
-    set_text(window, ID_OUTPUT, text);
-    change(window, Change::Add);
-    set_text(window, ID_NAME, &typed.0);
-    set_text(window, ID_OUTPUT, &typed.1);
+        Err(paths::SaveError::Unreadable) => say(Text::Unreadable),
+        Err(paths::SaveError::Io) => say(Text::NotSaved),
+    }
 }
 
 fn command(window: HWND, id: i32) {
@@ -1435,7 +1427,7 @@ fn command(window: HWND, id: i32) {
         ID_ADD => change(window, Change::Add),
         ID_SAVE => change(window, Change::Save),
         ID_DELETE => change(window, Change::Delete),
-        ID_SUGGEST => suggest_menu(window),
+        ID_SUGGEST => suggest_window(window),
         ID_ISSUES => open_issues(window),
         ID_COPY_MAIL => {
             crate::clipboard::set_text(strings::MAIL);
@@ -1616,12 +1608,13 @@ fn arrange(window: HWND) {
         px(200),
         button,
     );
+    let share = width.min(px(400));
     place(
         ID_SHARE,
-        margin,
-        contact + button + gap,
-        px(450) + gap,
-        button,
+        margin + (width - share) / 2,
+        contact + button + 2 * gap,
+        share,
+        px(44),
     );
     let picture = top + button + gap;
     place(ID_CANVAS, margin, picture, width, px(picture_height));
@@ -1737,6 +1730,14 @@ unsafe extern "system" fn window_proc(
             move_picture(window);
         }
         WM_TIMER if wparam.0 == PICTURE_TIMER => draw_picture(window),
+        WM_DRAWITEM if wparam.0 == ID_SHARE as usize => {
+            // SAFETY: for this message lparam points to this structure.
+            let item = unsafe { &*(lparam.0 as *const DRAWITEMSTRUCT) };
+            let lang = STATE.with_borrow(|state| state.lang);
+            let label = get_text(window, ID_SHARE);
+            share::draw(item, &label, lang == Lang::Arabic, DPI.get());
+            return LRESULT(1);
+        }
         WM_DRAWITEM if wparam.0 == ID_SUGGEST as usize => {
             // SAFETY: for this message lparam points to this structure.
             draw_suggest(unsafe { &*(lparam.0 as *const DRAWITEMSTRUCT) });

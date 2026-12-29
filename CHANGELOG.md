@@ -2,6 +2,20 @@
 
 All notable changes to Qallab are listed here.
 
+## [Unreleased]
+
+- Ready-made shortcuts open in a window with a tab for each group: tick what you
+  want and add it all at once.
+- The button that copies the message for friends is larger, in the middle, with
+  a heart and a chat mark.
+- The moving pictures are twice as fast as before (one and a half times slower
+  than real time).
+- **Windows:** a new tab under "How to use" shows pasting each copy on a new
+  line.
+- **Ubuntu:** "How to use" has moving pictures.
+- The salutation on the Prophet is no longer offered as a shortcut: it is
+  written out in full.
+
 ## [0.9.0] - pre-release
 
 - **Ubuntu:** a window like the Windows one, in Arabic or English: your
