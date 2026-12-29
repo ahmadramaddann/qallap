@@ -263,12 +263,12 @@ impl Pencil {
         // Nearer the text when the picture is a short one.
         let top = px(90).min(self.height - px(46));
         for (cap, width) in frame.caps.iter().zip(widths) {
-            let sunk = if cap.down { px(3) } else { 0 };
+            // A pressed key changes colour and stays where it is.
             let at = RECT {
                 left,
-                top: top + sunk,
+                top,
                 right: left + width,
-                bottom: top + px(40) + sunk,
+                bottom: top + px(40),
             };
             let (fill, edge, ink) = if cap.down {
                 (TEAL, TEAL, WHITE)
