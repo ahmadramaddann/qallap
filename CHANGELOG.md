@@ -2,7 +2,7 @@
 
 All notable changes to Qallab are listed here.
 
-## [Unreleased]
+## [0.10.0] - pre-release
 
 - Ready-made shortcuts open in a window with a tab for each group: tick what you
   want and add it all at once.
