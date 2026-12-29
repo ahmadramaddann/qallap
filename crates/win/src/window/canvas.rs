@@ -10,17 +10,17 @@ use windows::Win32::Graphics::Gdi::{
     DC_LAYOUT, DEFAULT_CHARSET, DT_CENTER, DT_NOPREFIX, DT_RTLREADING, DT_SINGLELINE, DT_VCENTER,
     DeleteDC, DeleteObject, DrawTextW, EndPaint, FW_NORMAL, FillRect, GetSysColorBrush, HDC,
     InvalidateRect, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, RoundRect, SRCCOPY, SelectObject,
-    SetBkMode, SetLayout, SetPixelV, SetTextColor, TRANSPARENT,
+    SetBkMode, SetLayout, SetTextColor, TRANSPARENT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CS_HREDRAW, CS_VREDRAW, DefWindowProcW, GetClientRect, IDC_ARROW, LoadCursorW, RegisterClassW,
-    WM_ERASEBKGND, WM_PAINT, WNDCLASSW,
+    CS_HREDRAW, CS_VREDRAW, DI_NORMAL, DefWindowProcW, DestroyIcon, DrawIconEx, GetClientRect,
+    IDC_ARROW, LoadCursorW, RegisterClassW, WM_ERASEBKGND, WM_PAINT, WNDCLASSW,
 };
 use windows::core::{PCWSTR, w};
 
 use super::scale;
 use crate::help::scene::Frame;
-use crate::layouts::{badge_colour, circle_alpha};
+use crate::mark::{self, Mark};
 use crate::strings::Lang;
 
 pub const CLASS: PCWSTR = w!("QallapCanvas");
@@ -236,18 +236,16 @@ impl Pencil {
     /// The tray icon, as large as the picture needs it.
     fn badge(&self, frame: &Frame, at: RECT) {
         let size = at.right - at.left;
-        for y in 0..size {
-            for x in 0..size {
-                if circle_alpha(x, y, size) < 128 {
-                    continue;
-                }
-                let [_, red, green, blue] = badge_colour(x, y, size, frame.paused).to_be_bytes();
-                let colour = COLORREF(u32::from_le_bytes([red, green, blue, 0]));
-                // SAFETY: the device context is ours.
-                let _ = unsafe { SetPixelV(self.dc, at.left + x, at.top + y, colour) };
-            }
+        let Ok(icon) = mark::icon(Mark::of(frame.letter, frame.paused), size) else {
+            return;
+        };
+        // SAFETY: the device context and the icon are ours.
+        unsafe {
+            let _ = DrawIconEx(
+                self.dc, at.left, at.top, icon, size, size, 0, None, DI_NORMAL,
+            );
+            let _ = DestroyIcon(icon);
         }
-        self.text(&frame.letter.to_string(), at, WHITE, 20);
     }
 
     /// The keys, centred under the text, in the order they are written in both

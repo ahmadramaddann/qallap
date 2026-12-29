@@ -10,14 +10,8 @@ use std::time::SystemTime;
 
 use qallap_core::engine::LayoutId;
 use qallap_core::settings::Settings;
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Globalization::GetUserDefaultUILanguage;
-use windows::Win32::Graphics::Gdi::{
-    ANTIALIASED_QUALITY, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CLIP_DEFAULT_PRECIS, CreateBitmap,
-    CreateCompatibleDC, CreateDIBSection, CreateFontW, DEFAULT_CHARSET, DIB_RGB_COLORS, DT_CENTER,
-    DT_NOCLIP, DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW, FW_BOLD,
-    OUT_DEFAULT_PRECIS, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
-};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::Registry::{
     HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
@@ -30,9 +24,9 @@ use windows::Win32::UI::Shell::{
     NIN_SELECT, NOTIFYICON_VERSION_4, NOTIFYICONDATAW, Shell_NotifyIconW, ShellExecuteW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
-    DispatchMessageW, GetCursorPos, GetMessageW, HICON, ICONINFO, MF_CHECKED, MF_SEPARATOR,
-    MF_STRING, MSG, PostMessageW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW,
+    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DispatchMessageW,
+    GetCursorPos, GetMessageW, GetSystemMetrics, HICON, MF_CHECKED, MF_SEPARATOR, MF_STRING, MSG,
+    PostMessageW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SM_CXSMICON,
     SW_SHOWNORMAL, SetForegroundWindow, SetTimer, TPM_LAYOUTRTL, TPM_NONOTIFY, TPM_RETURNCMD,
     TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP,
     WM_CLIPBOARDUPDATE, WM_CLOSE, WM_CONTEXTMENU, WM_NULL, WM_POWERBROADCAST, WM_TIMER,
@@ -42,7 +36,7 @@ use windows::core::{HSTRING, PCWSTR, w};
 
 use crate::clipboard;
 use crate::hook::{Config, HookSender, ToHook};
-use crate::layouts::{badge_colour, circle_alpha};
+use crate::mark::{self, Mark};
 use crate::strings::{self, ITEMS, Item, Lang};
 use crate::window::{self, Tab};
 use crate::{layouts, paths, util};
@@ -187,95 +181,6 @@ impl Tray {
         data.Anonymous.uVersion = NOTIFYICON_VERSION_4;
         // SAFETY: as above.
         let _ = unsafe { Shell_NotifyIconW(NIM_SETVERSION, &data) };
-    }
-}
-
-/// A circle with a letter in it, drawn so that no image files are needed.
-fn draw_icon(glyph: char, paused: bool) -> windows::core::Result<HICON> {
-    const SIZE: i32 = 32;
-    // SAFETY: every object made here is released here, except the icon.
-    unsafe {
-        let dc = CreateCompatibleDC(None);
-        let info = BITMAPINFO {
-            bmiHeader: BITMAPINFOHEADER {
-                biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: SIZE,
-                biHeight: -SIZE,
-                biPlanes: 1,
-                biBitCount: 32,
-                biCompression: BI_RGB.0,
-                ..Default::default()
-            },
-            ..Default::default()
-        };
-        let mut bits = std::ptr::null_mut();
-        let colour = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0)?;
-        let previous_bitmap = SelectObject(dc, colour.into());
-        let mut area = RECT {
-            left: 0,
-            top: 0,
-            right: SIZE,
-            bottom: SIZE,
-        };
-        // The background goes straight into the bitmap; the letter is drawn over it.
-        let pixels = std::slice::from_raw_parts_mut(bits.cast::<u32>(), (SIZE * SIZE) as usize);
-        for (index, pixel) in pixels.iter_mut().enumerate() {
-            let (x, y) = (index as i32 % SIZE, index as i32 / SIZE);
-            *pixel = badge_colour(x, y, SIZE, paused);
-        }
-        let font = CreateFontW(
-            26,
-            0,
-            0,
-            0,
-            FW_BOLD.0 as i32,
-            0,
-            0,
-            0,
-            DEFAULT_CHARSET,
-            OUT_DEFAULT_PRECIS,
-            CLIP_DEFAULT_PRECIS,
-            ANTIALIASED_QUALITY,
-            0,
-            w!("Segoe UI"),
-        );
-        let previous_font = SelectObject(dc, font.into());
-        SetBkMode(dc, TRANSPARENT);
-        SetTextColor(dc, windows::Win32::Foundation::COLORREF(0x00FF_FFFF));
-        let mut letter = [u16::try_from(glyph).unwrap_or_default()];
-        // The tail of ق hangs low; Q sits nearly centred.
-        area.top = if glyph == 'ق' { -5 } else { -1 };
-        DrawTextW(
-            dc,
-            &mut letter,
-            &mut area,
-            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOCLIP,
-        );
-        // GDI leaves the alpha channel empty: opaque inside the circle, clear
-        // outside it, with a soft edge.
-        let pixels = std::slice::from_raw_parts_mut(bits.cast::<u32>(), (SIZE * SIZE) as usize);
-        for (index, pixel) in pixels.iter_mut().enumerate() {
-            let alpha = circle_alpha(index as i32 % SIZE, index as i32 / SIZE, SIZE);
-            // Windows expects the colours already multiplied by the alpha.
-            let fade = |shift: u32| (((*pixel >> shift) & 0xFF) * alpha / 255) << shift;
-            *pixel = (alpha << 24) | fade(16) | fade(8) | fade(0);
-        }
-        let mask_bits = [0u8; (SIZE * SIZE / 8) as usize];
-        let mask = CreateBitmap(SIZE, SIZE, 1, 1, Some(mask_bits.as_ptr().cast()));
-        let icon = CreateIconIndirect(&ICONINFO {
-            fIcon: true.into(),
-            xHotspot: 0,
-            yHotspot: 0,
-            hbmMask: mask,
-            hbmColor: colour,
-        });
-        SelectObject(dc, previous_font);
-        SelectObject(dc, previous_bitmap);
-        let _ = DeleteObject(font.into());
-        let _ = DeleteObject(mask.into());
-        let _ = DeleteObject(colour.into());
-        let _ = DeleteDC(dc);
-        icon
     }
 }
 
@@ -549,9 +454,12 @@ pub fn run(
         // A read-only profile only means there is nothing to edit.
         let _ = paths::ensure_files_in(&dir);
     }
-    // Blue to teal when running, grey when paused.
-    let pair = |glyph| -> windows::core::Result<[HICON; 2]> {
-        Ok([draw_icon(glyph, false)?, draw_icon(glyph, true)?])
+    // SAFETY: no pointers.
+    let size = unsafe { GetSystemMetrics(SM_CXSMICON) };
+    // The language typed gives the colour; paused is grey.
+    let pair = |letter| -> windows::core::Result<[HICON; 2]> {
+        let icon = |paused| mark::icon(Mark::of(letter, paused), size);
+        Ok([icon(false)?, icon(true)?])
     };
     let icons = [pair('ق')?, pair('Q')?];
     let mut tray = Tray {

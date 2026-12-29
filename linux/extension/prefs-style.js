@@ -7,11 +7,6 @@ const CSS = `
     font-size: 1.5em; font-weight: bold;
 }
 .qallap-field.marked { background: #2861ec; color: white; }
-.qallap-badge {
-    min-width: 40px; min-height: 40px; border-radius: 20px; color: white;
-    font-size: 1.4em; font-weight: bold;
-    background: linear-gradient(135deg, #2861ec, #0aa595);
-}
 .qallap-key {
     padding: 6px 16px; border: 2px solid alpha(currentColor, 0.35); border-radius: 9px;
     font-weight: bold;

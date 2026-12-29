@@ -1,5 +1,5 @@
-// The letter in the top bar and its menu.
-import Clutter from 'gi://Clutter';
+// The icon in the top bar and its menu. Its colour says the language typed.
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
@@ -34,14 +34,19 @@ const TEXT = {
 
 const MAIL = 'qallap.app@gmail.com';
 
+/** Blue for Arabic, brick red for English, grey while not running. */
+const picture = name => Gio.icon_new_for_string(
+    Gio.File.new_for_uri(import.meta.url).get_parent().get_child(`tray-${name}.svg`).get_path());
+
 export const Icon = GObject.registerClass(
 class QallapIcon extends PanelMenu.Button {
     _init({onPause, onRestart, onOpen, language, version}) {
         super._init(0.5, 'Qallap');
         this._language = language;
         this._labels = []; // [label, what says its words]
-        this._letter = new St.Label({text: 'Q', y_align: Clutter.ActorAlign.CENTER});
-        this.add_child(this._letter);
+        this._typed = 'en';
+        this._image = new St.Icon({gicon: picture('en'), style_class: 'system-status-icon'});
+        this.add_child(this._image);
 
         this._switch = new PopupMenu.PopupSwitchMenuItem('', false);
         this._say(this._switch, 'pause');
@@ -108,22 +113,27 @@ class QallapIcon extends PanelMenu.Button {
         return TEXT[name][this._arabic ? 0 : 1];
     }
 
-    /** The language being typed; any other layout leaves the letter as it is. */
+    /** The language being typed; any other layout leaves the colour as it is. */
     showLayout(id) {
         if (Object.hasOwn(ARABIC, id ?? ''))
-            this._letter.text = 'ق';
+            this._typed = 'ar';
         else if (Object.hasOwn(ENGLISH, id ?? ''))
-            this._letter.text = 'Q';
+            this._typed = 'en';
+        this._draw();
+    }
+
+    _draw() {
+        this._image.gicon = picture(this._paused || this._stopped ? 'paused' : this._typed);
     }
 
     /** stopped: why Qallap is not running, one of the names above, or null. */
     showState(paused, stopped) {
-        this._letter.opacity = paused || stopped ? 100 : 255;
         this._paused = paused;
         this._switch.setToggleState(paused);
         this._switch.visible = !stopped;
         this._status.visible = !!stopped;
         this._stopped = stopped;
+        this._draw();
         this._status.label.text = stopped ? this._text(stopped) : '';
         this._keyboard.visible = stopped === 'layouts';
         this._restart.visible = stopped === 'error';

@@ -42,6 +42,12 @@ colours below are for everything else.
 
 White on teal is about 3:1, enough for large marks and not for small text.
 
+## In the bar
+
+The icon in the Windows notification area and the Ubuntu top bar is the program icon.
+Its colour says the language being typed: blue to teal for Arabic, brick red
+(`#A93622` to `#D16344`) for English, grey while paused. `scripts/icon.py` draws all three.
+
 ## Type
 
 IBM Plex Sans Arabic (OFL) for the logo, pages and posts. Inside the program, the system
@@ -64,6 +70,5 @@ font (Segoe UI) stays. The logo files hold outlines, so no font needs installing
 
 ## Changing the brand
 
-Change the files here and the program's copies (`crates/win/assets`, the tray colours in
-`crates/win/src/layouts.rs`) in one pull request, then rebuild the `.ico` with
+Change the files here and the program's copies (`crates/win/assets`) in one pull request, then rebuild the `.ico` with
 `scripts/icon.py`. See [HANDOFF.md](HANDOFF.md).

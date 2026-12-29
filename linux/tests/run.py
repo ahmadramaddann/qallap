@@ -646,10 +646,9 @@ BUTTON = f"Main.panel.statusArea['{UUID}']"
 
 
 def icon(p):
-    """The letter shown, and whether it is dimmed."""
-    letter, opacity = p.s.js(f"[{BUTTON}._letter.text, {BUTTON}._letter.opacity]")
-    assert opacity in (100, 255), opacity
-    return letter, opacity == 100
+    """The language shown, as its letter, and whether it is greyed."""
+    name, typed = p.s.js(f"[{BUTTON}._image.gicon.to_string(), {BUTTON}._typed]")
+    return {"ar": "ق", "en": "Q"}[typed], name.endswith("tray-paused.svg")
 
 
 @test
